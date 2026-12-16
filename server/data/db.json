@@ -1,0 +1,24 @@
+{
+  "enquiries": [
+    {
+      "id": "2e5861bb-3519-44bb-8222-1906d4928dda",
+      "createdAt": "2026-12-16T12:43:07.271Z",
+      "status": "closed",
+      "name": "himanshi daga",
+      "email": "himanshidaga4@gmail.com",
+      "phone": "",
+      "service": "Digital Marketing",
+      "message": "want to shoot a reel and design a software"
+    }
+  ],
+  "feedback": [
+    {
+      "id": "fda9e0d6-133c-4336-9b38-d8fa8922c5d1",
+      "createdAt": "2026-12-16T12:46:06.985Z",
+      "name": "",
+      "rating": 5,
+      "message": "it was good"
+    }
+  ],
+  "gallery": []
+}
