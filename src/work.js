@@ -2,7 +2,7 @@ import { SERVICES } from './data.js';
 import { makeScreen } from './screens.js';
 
 export function initWork(ctx) {
-  const { gsap, ScrollTrigger, $, H, RM } = ctx;
+  const { gsap, ScrollTrigger, $, $$, H, RM } = ctx;
   const sec = $('#work'), reel = $('#reel');
   const mobile = innerWidth < 800;
 
@@ -33,6 +33,7 @@ export function initWork(ctx) {
   };
   setInfo(0);
   link.addEventListener('click', () => ctx.openEnquiry(SERVICES[Math.max(0, cur)].title));
+  $('#wExplore').addEventListener('click', () => ctx.openService(Math.max(0, cur)));
 
   if (RM) { films.forEach(f => f.sc.draw(2)); return; }
 
@@ -51,13 +52,32 @@ export function initWork(ctx) {
   };
   place();
 
-  const tl = gsap.timeline({
-    defaults: { ease: 'none' },
-    scrollTrigger: { trigger: sec, start: 'top top', end: () => '+=' + ctx.N('work'), scrub: 0.7, invalidateOnRefresh: true },
-    onUpdate: place
+  // the reel plays by itself; arrows and swipe move it by hand
+  const total = films.length;
+  let idx = 0, paused = false, last = performance.now();
+  const goTo = (i, dur = 1.2) => {
+    idx = ((i % total) + total) % total;
+    last = performance.now();
+    gsap.to(P, { p: idx, duration: dur, ease: 'power2.inOut', overwrite: true, onUpdate: place });
+  };
+  $('#wNext').addEventListener('click', () => goTo(idx + 1, 0.9));
+  $('#wPrev').addEventListener('click', () => goTo(idx - 1, 0.9));
+  const hold = $$('.reel, .w-info, .w-arrows', sec);
+  hold.forEach(el => {
+    el.addEventListener('pointerenter', () => { if (matchMedia('(hover:hover)').matches) paused = true; });
+    el.addEventListener('pointerleave', () => { paused = false; last = performance.now(); });
   });
-  tl.to({}, { duration: 0.35 }, 0);
-  for (let i = 0; i < films.length - 1; i++) tl.to(P, { p: i + 1, duration: 0.65, ease: 'power2.inOut' }, '>').to({}, { duration: 0.35 }, '>');
+  let sx = null;
+  reel.addEventListener('pointerdown', e => { sx = e.clientX; });
+  reel.addEventListener('pointerup', e => {
+    if (sx === null) return;
+    const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 45) goTo(idx + (dx < 0 ? 1 : -1), 0.9);
+  });
+  const onScreen = () => { const y = scrollY, top = ctx.secTop('work'); return y > top - H() * 0.6 && y < top + H() * 1.1; };
+  gsap.ticker.add(() => {
+    if (!paused && !document.hidden && onScreen() && performance.now() - last > 4200) goTo(idx + 1);
+  });
 
   gsap.fromTo(reel, { y: () => H() * 0.35, opacity: 0.2 }, { y: 0, opacity: 1, ease: 'power2.out', scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 1.2 + 'px', end: 'top top', scrub: true } });
   gsap.fromTo('.w-head,.w-info', { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 0.8 + 'px', end: 'top top', scrub: true } });
@@ -65,7 +85,7 @@ export function initWork(ctx) {
   let frame = 0, T = 0;
   gsap.ticker.add((t, dt) => {
     const y = scrollY, top = ctx.secTop('work');
-    if (y < top - H() * 1.1 || y > top + ctx.N('work') + H()) return;
+    if (y < top - H() * 1.1 || y > top + H() * 1.2) return;
     T += dt / 1000; frame++;
     if (frame & 1) return;
     films.forEach((f, i) => {

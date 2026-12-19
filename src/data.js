@@ -1,18 +1,23 @@
 // All content comes from the Visual Vibe site. Nothing here is invented.
 export const BRAND = {
   email: 'visualvibe.space@gmail.com',
-  phone: '+91 96019 82190',
+  phone: '+91 95860 33313',
   address: '123, Aagam Viviana, Vesu, Surat'
 };
 
-export const SERVICES = [
-  { kind: 'web', title: 'Full Stack Web Development', line: 'Custom, responsive websites built for performance, SEO, and exceptional user experiences.' },
-  { kind: 'android', title: 'Android & iOS App Development', line: 'Android and iOS applications designed for scalability, security, and seamless functionality.' },
-  { kind: 'digital', title: 'Digital Marketing', line: 'Strategic campaigns and compelling content designed to increase visibility, engagement, and conversions.' },
-  { kind: 'perf', title: 'Performance Marketing', line: 'Data-driven paid campaigns focused on measurable growth: more leads and better returns on every rupee spent.' },
-  { kind: 'agent', title: 'AI Agents Development', line: 'Intelligent AI agents that automate repetitive work and answer your customers around the clock.' },
-  { kind: 'logo', title: 'Branding', line: 'Strategic branding solutions that capture your essence and communicate your values visually.' },
-  { kind: 'billing', title: 'Billing Software Development', line: 'Custom billing and invoicing software that keeps your sales, stock and accounts organised.' }
+// Google Maps search used for the map on the site (edit this to move the pin)
+export const MAP_QUERY = 'Aagam Viviana, Vesu, Surat';
+
+export const FOUNDER = { name: 'Divyansh Nanavati', title: 'Founder', role: 'Full Stack Developer', photo: 'img/founder.webp' };
+
+export const SERVICES = [  // each service: kind (preview drawing), title, line, and the detail panel content below
+  { kind: 'web', title: 'Full Stack Web Development', line: 'Custom, responsive websites built for performance, SEO, and exceptional user experiences.', intro: "From the first screen to the database behind it, we build websites that are fast, easy to use and found on search.", offers: ["Custom, responsive websites", "Built for speed and performance", "SEO-ready from day one", "Smooth, user-friendly experiences"], tools: ["Node.js", "Database", "API Design", "Git", "Performance", "Responsive"] },
+  { kind: 'android', title: 'Android & iOS App Development', line: 'Android and iOS applications designed for scalability, security, and seamless functionality.', intro: "Mobile apps that feel natural on every phone and stay dependable as your users grow.", offers: ["Android and iOS applications", "Scalable, secure foundations", "Seamless day-to-day functionality", "Interfaces designed for small screens"], tools: ["Mobile", "UI/UX", "API Design"] },
+  { kind: 'digital', title: 'Digital Marketing', line: 'Strategic campaigns and compelling content designed to increase visibility, engagement, and conversions.', intro: "Campaigns and content that put your brand in front of the right people and keep them engaged.", offers: ["Strategic campaigns", "Compelling content", "More visibility for your brand", "Higher engagement and conversions"], tools: [] },
+  { kind: 'perf', title: 'Performance Marketing', line: 'Data-driven paid campaigns focused on measurable growth: more leads and better returns on every rupee spent.', intro: "Paid campaigns planned around numbers, so you can see what every rupee brings back.", offers: ["Data-driven paid campaigns", "Measurable growth", "More leads and customers", "Better returns on your spend"], tools: [] },
+  { kind: 'agent', title: 'AI Agents Development', line: 'Intelligent AI agents that automate repetitive work and answer your customers around the clock.', intro: "AI agents that take repetitive work off your team and answer your customers when you cannot.", offers: ["Automation of repetitive work", "Customer answers around the clock", "Built around your business"], tools: ["API Design", "Database"] },
+  { kind: 'logo', title: 'Branding', line: 'Strategic branding solutions that capture your essence and communicate your values visually.', intro: "A brand that captures your essence and says what you stand for, the moment someone sees it.", offers: ["Strategic branding solutions", "Logo and identity design", "Your values, communicated visually"], tools: ["Adobe Illustrator", "Adobe Photoshop", "CorelDRAW", "Affinity Designer"] },
+  { kind: 'billing', title: 'Billing Software Development', line: 'Custom billing and invoicing software that keeps your sales, stock and accounts organised.', intro: "Billing and invoicing software shaped around the way your business sells and keeps its accounts.", offers: ["Custom billing and invoicing", "Sales, stock and accounts kept organised", "Built around how you work"], tools: ["Database", "API Design", "Performance"] }
 ];
 
 // Sales dial, 0 to 100
@@ -32,21 +37,16 @@ export const EXPERTISE = [
     url: 'visualvibe.space/web'
   },
   {
-    kind: 'Design', name: 'Graphic & Brand Design', hook: 'Brands that say it visually.',
-    desc: 'Strategic branding solutions that capture your essence and communicate your values visually.',
-    groups: [['Raster & vector', ['Adobe Photoshop', 'Adobe Illustrator']], ['Layout & identity', ['CorelDRAW', 'Affinity Designer']], ['Services', ['Branding']]],
-    url: 'visualvibe.space/design'
-  },
-  {
-    kind: '3D & Motion', name: '3D & Motion', hook: 'Cinematic quality.',
-    desc: '3D modelling, sculpting and motion tools our team uses to bring visuals to life.',
-    groups: [['3D modelling', ['Cinema 4D', '3ds Max', 'Blender']], ['Sculpt & texture', ['ZBrush', 'Substance Painter']], ['Motion', ['Adobe After Effects']]],
-    url: 'visualvibe.space/motion'
+    kind: 'Marketing', name: 'Digital & Performance Marketing', hook: 'Growth you can measure.',
+    desc: 'Strategic campaigns and data-driven paid media, built to increase visibility, engagement and conversions.',
+    groups: [['Digital Marketing', ['Strategic campaigns', 'Compelling content', 'Engagement']], ['Performance Marketing', ['Paid campaigns', 'Measurable growth', 'Better returns']]],
+    url: 'visualvibe.space/growth'
   }
 ];
 
 export const SKILLS = [
-  ['Node.js', 'k'], ['Database', 'k'], ['API Design', 'k'], ['Git', 'k'], ['Performance', 'k'], ['Responsive', 'k'],
-  ['UI/UX', 'b'], ['Mobile', 'b'], ['Adobe Photoshop', 'b'], ['Adobe Illustrator', 'b'], ['CorelDRAW', 'b'], ['Affinity Designer', 'b'],
-  ['Cinema 4D', 'w'], ['3ds Max', 'w'], ['Substance Painter', 'w'], ['ZBrush', 'w'], ['Blender', 'w'], ['After Effects', 'w']
+  ['Node.js', 'k'], ['Database', 'k'], ['API Design', 'k'], ['Git', 'k'], ['Performance', 'k'], ['Responsive', 'k'], ['Android Studio', 'k'],
+  ['UI/UX', 'b'], ['Mobile', 'b'], ['Adobe Photoshop', 'b'], ['Adobe Illustrator', 'b'], ['CorelDRAW', 'b'], ['Affinity Designer', 'b'], ['Logo & Brand Design', 'b'], ['Nexa', 'b'],
+  ['Cinema 4D', 'w'], ['3ds Max', 'w'], ['Substance Painter', 'w'], ['ZBrush', 'w'], ['Blender', 'w'], ['Adobe After Effects', 'w'],
+  ['Videography', 'w'], ['Meta Ads', 'w'], ['Digital Marketing', 'w'], ['Performance Marketing', 'w']
 ];

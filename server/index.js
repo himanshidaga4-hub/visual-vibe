@@ -31,7 +31,8 @@ if (SECRET.length < 16) {
 }
 
 /* ---------- storage ---------- */
-let db = { enquiries: [], feedback: [], gallery: [] };
+let db = { enquiries: [], feedback: [], gallery: [], team: [], clients: [] };
+const AUTO_PUBLISH = process.env.AUTO_PUBLISH_FEEDBACK === '1';
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) }; } catch (e) { /* first run */ }
 let writing = Promise.resolve();
 const save = () => {
@@ -118,11 +119,22 @@ app.post('/api/feedback', limit('form', 10, 3600e3), small, async (req, res) => 
   const b = req.body || {};
   if (clean(b.website, 50)) return res.json({ ok: true });
   const rating = parseInt(b.rating, 10);
-  const f = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), name: clean(b.name, 100), rating, message: clean(b.message, 2000, true) };
+  const f = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), name: clean(b.name, 100), rating, message: clean(b.message, 2000, true), approved: AUTO_PUBLISH };
   if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ ok: false, error: 'Please choose a rating from 1 to 5.' });
   if (!f.message) return res.status(400).json({ ok: false, error: 'Please write a few words of feedback.' });
   db.feedback.push(f); await save();
-  res.json({ ok: true });
+  res.json({ ok: true, published: f.approved });
+});
+/* public: approved feedback only (shown in "Our clients") */
+app.get('/api/feedback', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json(db.feedback.filter(f => f.approved).slice(-12).reverse()
+    .map(f => ({ id: f.id, name: f.name, rating: f.rating, message: f.message.slice(0, 400), createdAt: f.createdAt })));
+});
+/* public: client logos / names */
+app.get('/api/clients', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json(db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? '/uploads/' + c.file : '' })));
 });
 
 /* public: gallery */
@@ -164,6 +176,8 @@ app.get('/api/admin/data', admin, (req, res) => {
   res.json({
     ok: true, enquiries, feedback,
     gallery: db.gallery.map(g => ({ id: g.id, url: '/uploads/' + g.file, title: g.title, caption: g.caption, createdAt: g.createdAt })),
+    clients: db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? '/uploads/' + c.file : '' })),
+    team: db.team.map(publicTeam),
     stats: { enquiries: enquiries.length, newEnquiries: enquiries.filter(e => e.status === 'new').length, feedback: feedback.length, rating: Math.round(avg * 10) / 10, gallery: db.gallery.length }
   });
 });
@@ -181,6 +195,30 @@ const del = (key) => async (req, res) => {
 };
 app.delete('/api/admin/enquiries/:id', admin, del('enquiries'));
 app.delete('/api/admin/feedback/:id', admin, del('feedback'));
+app.patch('/api/admin/feedback/:id', admin, small, async (req, res) => {
+  const f = db.feedback.find(x => x.id === req.params.id);
+  if (!f) return res.status(404).json({ ok: false, error: 'Not found.' });
+  if (typeof (req.body || {}).approved !== 'boolean') return res.status(400).json({ ok: false, error: 'Bad value.' });
+  f.approved = req.body.approved; await save(); res.json({ ok: true });
+});
+app.post('/api/admin/clients', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const b = req.body || {};
+  const name = clean(b.name, 80);
+  if (!name) return res.status(400).json({ ok: false, error: 'Please enter the client name.' });
+  if (db.clients.length >= 24) return res.status(400).json({ ok: false, error: 'Client list is full (24). Remove one first.' });
+  let file = '';
+  if (b.data) { const r = await storeImage(b.data); if (r.error) return res.status(400).json({ ok: false, error: r.error }); file = r.file; }
+  db.clients.push({ id: crypto.randomUUID(), name, file, createdAt: new Date().toISOString() });
+  await save(); res.json({ ok: true });
+});
+app.delete('/api/admin/clients/:id', admin, async (req, res) => {
+  const i = db.clients.findIndex(x => x.id === req.params.id);
+  if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const [c] = db.clients.splice(i, 1);
+  await save();
+  if (c.file) fsp.unlink(path.join(UPLOAD_DIR, path.basename(c.file))).catch(() => {});
+  res.json({ ok: true });
+});
 
 const csvCell = v => {
   let s = v == null ? '' : String(v);
@@ -194,7 +232,7 @@ app.get('/api/admin/enquiries.csv', admin, (req, res) => {
 });
 app.get('/api/admin/feedback.csv', admin, (req, res) => {
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="feedback.csv"' });
-  res.send(csv([...db.feedback].reverse(), ['createdAt', 'name', 'rating', 'message']));
+  res.send(csv([...db.feedback].reverse(), ['createdAt', 'name', 'rating', 'message', 'approved']));
 });
 
 /* admin: gallery upload (JSON + base64, max 5 MB per image, png / jpg / webp only) */
@@ -205,6 +243,41 @@ const sniff = b => {
   if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'webp';
   return null;
 };
+const storeImage = async data => {
+  if (typeof data !== 'string') return { error: 'No image received.' };
+  const buf = Buffer.from(data.replace(/^data:image\/[a-z+.-]+;base64,/i, ''), 'base64');
+  if (!buf.length || buf.length > 5 * 1024 * 1024) return { error: 'Image must be under 5 MB.' };
+  const ext = sniff(buf);
+  if (!ext) return { error: 'Only PNG, JPG or WebP images are allowed.' };
+  const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
+  await fsp.writeFile(path.join(UPLOAD_DIR, file), buf);
+  return { file };
+};
+const publicTeam = t => ({ id: t.id, name: t.name, role: t.role, level: t.level, photo: t.file ? '/uploads/' + t.file : null });
+app.get('/api/team', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json(db.team.map(publicTeam));
+});
+app.post('/api/admin/team', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const b = req.body || {};
+  const name = clean(b.name, 80), role = clean(b.role, 80);
+  if (!name) return res.status(400).json({ ok: false, error: 'Please enter a name.' });
+  if (!['manager', 'member'].includes(b.level)) return res.status(400).json({ ok: false, error: 'Choose Manager or Team member.' });
+  if (db.team.length >= 40) return res.status(400).json({ ok: false, error: 'Team is full (40 people).' });
+  let file = '';
+  if (b.data) { const r = await storeImage(b.data); if (r.error) return res.status(400).json({ ok: false, error: r.error }); file = r.file; }
+  db.team.push({ id: crypto.randomUUID(), name, role: role || (b.level === 'manager' ? 'Manager' : 'Team member'), level: b.level, file, createdAt: new Date().toISOString() });
+  await save(); res.json({ ok: true });
+});
+app.delete('/api/admin/team/:id', admin, async (req, res) => {
+  const i = db.team.findIndex(x => x.id === req.params.id);
+  if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const [t] = db.team.splice(i, 1);
+  await save();
+  if (t.file) fsp.unlink(path.join(UPLOAD_DIR, path.basename(t.file))).catch(() => {});
+  res.json({ ok: true });
+});
+
 app.post('/api/admin/gallery', admin, express.json({ limit: '8mb' }), async (req, res) => {
   const b = req.body || {};
   if (db.gallery.length >= 60) return res.status(400).json({ ok: false, error: 'Gallery is full (60 photos). Delete one first.' });

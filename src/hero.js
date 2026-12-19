@@ -13,15 +13,12 @@ export function initHero(ctx) {
     gsap.set('.hero-left .pill', { opacity: 0, y: 24 });
     gsap.set('.hero-quote', { opacity: 0, y: 24 });
     gsap.set('.ln', { yPercent: 115 });
-    gsap.set('.hero-logo', { opacity: 0, scale: 0.92 });
     gsap.timeline({ defaults: { ease: 'power4.out' } })
       .from('body', { opacity: 0, duration: 0.8, ease: 'power1.out' }, 0)
       .to('.hero-left .hi', { opacity: 1, y: 0, duration: 0.8 }, 0.2)
       .to('.ln', { yPercent: 0, duration: 1.3, stagger: 0.14 }, 0.3)
-      .to('.hero-logo', { opacity: 1, scale: 1, duration: 1.4 }, 0.4)
       .to('.hero-left .pill', { opacity: 1, y: 0, duration: 1 }, 1.0)
-      .to('.hero-quote', { opacity: 1, y: 0, duration: 1.1 }, 1.2)
-      .add(() => gsap.to('.hero-logo', { y: -12, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
+      .to('.hero-quote', { opacity: 1, y: 0, duration: 1.1 }, 1.2);
   };
   if (RM) return;
 

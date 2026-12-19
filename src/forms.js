@@ -49,6 +49,7 @@ export function initForms(ctx) {
         let j = null; try { j = await r.json(); } catch (x) { /* not json */ }
         if (!r.ok || !j || !j.ok) throw new Error(j && j.error ? j.error : 'unavailable');
         $('.m-body', m).hidden = true; $('.m-ok', m).hidden = false;
+        $('.m-ok .m-sub', m).textContent = j.published === false && cfg.okPending ? cfg.okPending : cfg.okText;
         $('.m-ok .pill', m).focus();
         form.reset(); m.querySelectorAll('.stars label').forEach(l => l.classList.remove('on'));
       } catch (x) {
@@ -79,7 +80,7 @@ export function initForms(ctx) {
   const fb = make({
     id: 'fb', label: 'Feedback', title: 'How did we <i>do?</i>', sub: 'Tell us about your experience with Visual Vibe.',
     endpoint: '/api/feedback', send: 'Send feedback', mailSubject: 'Feedback',
-    okTitle: 'Thank you, <i>truly</i>', okText: 'Your feedback has reached the Visual Vibe team.',
+    okTitle: 'Thank you, <i>truly</i>', okText: 'Your feedback has reached the Visual Vibe team and is now live on the website.', okPending: 'Your feedback has reached the Visual Vibe team. It will appear on the website once it has been approved.',
     fields: `
       <label><span class="mono">Name (optional)</span><input name="name" maxlength="100" autocomplete="name"></label>
       <fieldset class="stars"><legend class="mono">Rating</legend><div>${stars}</div></fieldset>
@@ -98,7 +99,8 @@ export function initForms(ctx) {
     if (current) return;
     current = m; lastFocus = document.activeElement;
     m.hidden = false;
-    $('.m-body', m).hidden = false; $('.m-ok', m).hidden = true; $('.m-err', m).hidden = true;
+    const mb = $('.m-body', m), mo = $('.m-ok', m), me = $('.m-err', m);
+    if (mb) mb.hidden = false; if (mo) mo.hidden = true; if (me) me.hidden = true;
     ctx.lenis?.stop();
     document.documentElement.classList.add('m-open');
     requestAnimationFrame(() => { m.classList.add('on'); (m.querySelector('input:not(.hp):not([type=radio]),textarea') || m).focus({ preventScroll: true }); });
@@ -119,6 +121,7 @@ export function initForms(ctx) {
     open(enq);
   };
   ctx.openFeedback = () => open(fb);
+  ctx.modal = { open, close };
 
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-enquire]');

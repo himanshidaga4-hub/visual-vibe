@@ -71,8 +71,8 @@ function render() {
   const mkTab = (id, label) => h('button', { class: 'tab' + (tab === id ? ' on' : ''), type: 'button', onclick: () => { tab = id; render(); } }, label);
   const csvBtn = tab === 'enquiries' ? h('a', { class: 'btn', href: '/api/admin/enquiries.csv' }, 'Export CSV')
     : tab === 'feedback' ? h('a', { class: 'btn', href: '/api/admin/feedback.csv' }, 'Export CSV') : null;
-  const tabs = h('div', { class: 'tabs' }, mkTab('enquiries', 'Enquiries'), mkTab('feedback', 'Feedback'), mkTab('gallery', 'Gallery'), h('span', { class: 'sp' }), csvBtn);
-  const body = tab === 'enquiries' ? viewEnquiries() : tab === 'feedback' ? viewFeedback() : viewGallery();
+  const tabs = h('div', { class: 'tabs' }, mkTab('enquiries', 'Enquiries'), mkTab('feedback', 'Feedback'), mkTab('gallery', 'Gallery'), mkTab('team', 'Team'), mkTab('clients', 'Organisations'), h('span', { class: 'sp' }), csvBtn);
+  const body = tab === 'enquiries' ? viewEnquiries() : tab === 'feedback' ? viewFeedback() : tab === 'team' ? viewTeam() : tab === 'clients' ? viewClients() : viewGallery();
   app.replaceChildren(h('div', { class: 'wrap' }, top, stats, tabs, body));
 }
 
@@ -102,18 +102,21 @@ function viewEnquiries() {
 function viewFeedback() {
   if (!state.feedback.length) return h('p', { class: 'empty' }, 'No feedback yet.');
   return h('div', { class: 'list' }, state.feedback.map(f => h('article', { class: 'card' },
-    h('div', { class: 'row' }, h('div', { class: 'who' }, h('b', {}, f.name || 'Anonymous'), h('div', { class: 'meta' }, h('span', {}, fmt(f.createdAt)))), stars(f.rating)),
+    h('div', { class: 'row' }, h('div', { class: 'who' }, h('b', {}, f.name || 'Anonymous'), h('div', { class: 'meta' }, h('span', {}, fmt(f.createdAt)))),
+      h('span', { class: 'tag' }, f.approved ? 'Shown on website' : 'Pending'), stars(f.rating)),
     h('p', { class: 'msg' }, f.message),
-    h('div', { class: 'acts' }, h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('feedback', '/api/admin/feedback/' + f.id) }, 'Delete')))));
+    h('div', { class: 'acts' },
+      h('button', { class: 'btn' + (f.approved ? '' : ' pri'), type: 'button', onclick: async () => { try { await api('/api/admin/feedback/' + f.id, { method: 'PATCH', body: { approved: !f.approved } }); toast(f.approved ? 'Hidden from website' : 'Now showing on website'); load(); } catch (x) { toast(x.message); } } }, f.approved ? 'Hide from website' : 'Show on website'),
+      h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('feedback', '/api/admin/feedback/' + f.id) }, 'Delete')))));
 }
 
 // Resize big photos in the browser before upload (max 1800px, JPEG) so uploads stay small and fast.
-const prepare = file => new Promise((resolve, reject) => {
+const prepare = (file, max = 1800) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
     URL.revokeObjectURL(url);
-    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
@@ -152,6 +155,66 @@ function viewGallery() {
         h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('photo', '/api/admin/gallery/' + g.id) }, 'Delete')))))
     : h('p', { class: 'empty' }, 'No photos yet. Until you upload some, the website gallery shows service previews.');
   return h('div', {}, form, grid);
+}
+
+function viewClients() {
+  const name = h('input', { maxlength: 80, required: true, placeholder: 'Organisation name' });
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Add organisation');
+  const form = h('form', {
+    class: 'up',
+    onsubmit: async e => {
+      e.preventDefault(); btn.disabled = true; btn.textContent = 'Adding…';
+      try {
+        const data = file.files[0] ? await prepare(file.files[0], 600) : '';
+        await api('/api/admin/clients', { method: 'POST', body: { name: name.value, data } });
+        toast('Client added'); load();
+      } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add organisation'; }
+    }
+  },
+    h('p', { class: 'wide mono' }, 'Organisations appear on the website under "Organisations who trust us". Logo is optional; without it the name is shown.'),
+    h('label', {}, h('span', { class: 'mono' }, 'Name'), name),
+    h('label', {}, h('span', { class: 'mono' }, 'Logo (optional)'), file),
+    h('div', { class: 'wide' }, btn));
+  const list = state.clients.length
+    ? h('div', { class: 'grid' }, state.clients.map(c => h('figure', { class: 'ph' },
+      c.logo ? h('img', { src: c.logo, alt: c.name, loading: 'lazy' }) : null,
+      h('div', {}, h('b', {}, c.name),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('client', '/api/admin/clients/' + c.id) }, 'Remove')))))
+    : h('p', { class: 'empty' }, 'No organisations added yet.');
+  return h('div', {}, form, list);
+}
+
+function viewTeam() {
+  const name = h('input', { maxlength: 80, required: true, placeholder: 'Full name' });
+  const role = h('input', { maxlength: 80, placeholder: 'e.g. Operations Manager' });
+  const level = h('select', {}, h('option', { value: 'manager' }, 'Manager (second row)'), h('option', { value: 'member' }, 'Team member (third row)'));
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Add to team');
+  const form = h('form', {
+    class: 'up',
+    onsubmit: async e => {
+      e.preventDefault(); btn.disabled = true; btn.textContent = 'Adding…';
+      try {
+        const data = file.files[0] ? await prepare(file.files[0], 700) : '';
+        await api('/api/admin/team', { method: 'POST', body: { name: name.value, role: role.value, level: level.value, data } });
+        toast('Added to the team'); load();
+      } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add to team'; }
+    }
+  },
+    h('p', { class: 'wide mono' }, 'The founder (Divyansh Nanavati) is fixed at the top. Add managers and team members here.'),
+    h('label', {}, h('span', { class: 'mono' }, 'Name'), name),
+    h('label', {}, h('span', { class: 'mono' }, 'Role'), role),
+    h('label', {}, h('span', { class: 'mono' }, 'Level'), level),
+    h('label', {}, h('span', { class: 'mono' }, 'Photo (optional)'), file),
+    h('div', { class: 'wide' }, btn));
+  const list = state.team.length
+    ? h('div', { class: 'grid' }, state.team.map(t => h('figure', { class: 'ph' },
+      t.photo ? h('img', { src: t.photo, alt: t.name, loading: 'lazy' }) : null,
+      h('div', {}, h('b', {}, t.name), h('small', {}, (t.level === 'manager' ? 'Manager' : 'Team member') + ' · ' + t.role),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('person', '/api/admin/team/' + t.id) }, 'Remove')))))
+    : h('p', { class: 'empty' }, 'No managers or members added yet. The website shows placeholders until you add some.');
+  return h('div', {}, form, list);
 }
 
 // start: are we already logged in?

@@ -22,15 +22,20 @@
 <header class="bar" id="bar" data-theme="light">
   <a class="logo" href="#hero" data-go="top" aria-label="Visual Vibe, back to top"></a>
   <nav class="menu" aria-label="Sections">
+    <span class="m-ind" aria-hidden="true"></span>
     <a href="#about" data-go="about">About</a>
+    <a href="#clients" data-go="clients">Trusted by</a>
     <a href="#work" data-go="services">Services</a>
     <a href="#core" data-go="expertise">Expertise</a>
-    <a href="#gallery" data-go="gallery">Gallery</a>
     <a href="#skills" data-go="toolbox">Toolbox</a>
+    <a href="#team" data-go="team">Team</a>
     <a href="#sales" data-go="sales">Sales</a>
+    <a href="#gallery" data-go="gallery">Gallery</a>
     <a href="#contact" data-go="contact">Contact</a>
   </nav>
   <button class="rl" id="barLink" type="button" data-enquire>Enquire now ↗</button>
+  <button class="burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav"><i></i><i></i></button>
+  <nav class="mnav" id="mnav" aria-label="Sections (menu)"></nav>
 </header>
 
 <main id="main">
@@ -40,7 +45,6 @@
   <div class="stage">
     <canvas id="ring" aria-hidden="true"></canvas>
     <div class="hero-shade"></div>
-    <div class="hero-logo" id="heroLogo" role="img" aria-label="Visual Vibe logo"></div>
     <div class="hero-left">
       <p class="mono hi">Hi, we're VISUAL VIBE</p>
       <h1 class="hero-title">
@@ -110,8 +114,22 @@
   </div>
 </template>
 
+<!-- 2b. ORGANISATIONS WHO TRUST US -->
+<section id="clients" class="sec" data-n="130">
+  <div class="rise"></div>
+  <div class="stage">
+    <div class="cl-wrap">
+      <div class="cl-head"><p class="lab">Organisations who trust us</p><h2>Organisations who <i>trust us</i></h2></div>
+      <div class="cl-logos" id="clLogos" hidden></div>
+      <div class="cl-quotes" id="clQuotes"></div>
+      <div class="cl-cta"><button class="watch" type="button" data-feedback>Share your feedback ↗</button></div>
+    </div>
+    <div class="dim"></div>
+  </div>
+</section>
+
 <!-- 3. SERVICES (the studio) -->
-<section id="work" class="sec" data-n="560">
+<section id="work" class="sec" data-n="0">
   <div class="rise"></div>
   <div class="stage">
     <div class="glow"></div>
@@ -120,41 +138,31 @@
       <p class="lab">Our services</p>
       <p class="mono now">Now showing</p>
       <div class="w-count"><b id="wNum">01</b><span> / 07</span></div>
+      <div class="w-arrows"><button id="wPrev" type="button" aria-label="Previous service">←</button><button id="wNext" type="button" aria-label="Next service">→</button></div>
     </div>
     <div class="reel" id="reel"></div>
     <div class="w-info">
       <p class="mono kind" id="wKind"></p>
       <h3 id="wTitle"></h3>
       <p id="wLine"></p>
-      <button class="watch" id="wWatch" type="button">Enquire about this ↗</button>
+      <div class="w-acts"><button class="watch" id="wExplore" type="button">Explore ↗</button><button class="watch" id="wWatch" type="button">Enquire about this ↗</button></div>
     </div>
     <div class="dim"></div>
   </div>
 </section>
 
 <!-- 4. EXPERTISE -->
-<section id="core" class="sec" data-n="450">
+<section id="core" class="sec" data-n="330">
   <div class="rise"></div>
   <div class="stage">
-    <div class="c-top"><p class="lab">Our expertise</p><div class="c-count"><b id="cNum">01</b><span> / 03</span></div></div>
+    <div class="c-top"><p class="lab">Our expertise</p><div class="c-count"><b id="cNum">01</b><span> / 02</span></div></div>
     <div class="c-stage" id="cStage"></div>
     <div class="c-tabs" id="cTabs"></div>
     <div class="dim"></div>
   </div>
 </section>
 
-<!-- 5. GALLERY -->
-<section id="gallery" class="sec" data-n="300">
-  <div class="rise"></div>
-  <div class="stage">
-    <div class="g-head"><p class="lab">Gallery</p><div class="g-count"><b id="gNum">01</b><span id="gTot"> / 07</span></div></div>
-    <div class="g-viewport"><div class="g-track" id="gTrack"></div></div>
-    <p class="mono g-hint">Scroll to browse</p>
-    <div class="dim"></div>
-  </div>
-</section>
-
-<!-- 6. TOOLBOX -->
+<!-- 7. TOOLBOX -->
 <section id="skills" class="sec" data-n="100">
   <div class="rise"></div>
   <div class="stage">
@@ -162,9 +170,9 @@
       <p class="lab">Our toolbox</p>
       <h2>The toolbox, <i>in your hands</i></h2>
       <div class="legend mono">
-        <span><i class="lg k"></i>Engineering</span>
-        <span><i class="lg b"></i>Design</span>
-        <span><i class="lg w"></i>3D &amp; motion</span>
+        <span><i class="lg k"></i>Engineering &amp; apps</span>
+        <span><i class="lg b"></i>Design &amp; brand</span>
+        <span><i class="lg w"></i>3D, video &amp; marketing</span>
       </div>
       <p class="mono sk-hint">Push them around, or pick one up</p>
     </div>
@@ -173,8 +181,19 @@
   </div>
 </section>
 
-<!-- 7. SALES -->
-<section id="sales" class="sec" data-n="600">
+<!-- 6. TEAM -->
+<section id="team" class="sec" data-n="140">
+  <div class="rise"></div>
+  <div class="stage">
+    <div class="t-head"><p class="lab">Our team</p><h2>The people behind <i>Visual Vibe</i></h2><p class="mono t-hint">Click a person to fold or unfold their branch</p></div>
+    <div class="tree" id="tree"></div>
+    <div class="dim"></div>
+  </div>
+</section>
+
+
+<!-- 8. SALES -->
+<section id="sales" class="sec" data-n="70">
   <div class="rise"></div>
   <div class="stage">
     <div class="j-wrap">
@@ -192,7 +211,38 @@
   </div>
 </section>
 
-<!-- 8. CONTACT -->
+<!-- 5. GALLERY -->
+<section id="gallery" class="sec" data-n="300">
+  <div class="rise"></div>
+  <div class="stage">
+    <div class="g-head"><p class="lab">Gallery</p><div class="g-count"><b id="gNum">07</b><span id="gTot"> photos</span></div></div>
+    <div class="g-viewport"><div class="g-track" id="gTrack"></div></div>
+    <p class="mono g-hint">Scroll to see all</p>
+    <div class="dim"></div>
+  </div>
+</section>
+
+<!-- 9. VISIT (map) -->
+<section id="visit" class="sec" data-n="100">
+  <div class="rise"></div>
+  <div class="stage">
+    <div class="v-wrap">
+      <div class="v-text">
+        <p class="lab">Visit us</p>
+        <h2>Come say <i>hello</i></h2>
+        <p class="v-addr" id="vAddr"></p>
+        <a class="watch" id="vLink" href="#" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+      </div>
+      <div class="v-map">
+        <iframe id="vFrame" title="Visual Vibe location on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+        <div class="v-pin mono">Visual Vibe, Vesu, Surat</div>
+      </div>
+    </div>
+    <div class="dim"></div>
+  </div>
+</section>
+
+<!-- 10. CONTACT -->
 <section id="contact" class="sec" data-n="0">
   <div class="rise"></div>
   <div class="stage c-stage2">

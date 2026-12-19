@@ -1,0 +1,47 @@
+import { SERVICES } from './data.js';
+
+// "Explore" panel: more detail for each service, with an enquiry button.
+const steps = [['Discuss', 'We listen to your idea and goals.'], ['Plan', 'We map out what to build and how.'], ['Create', 'Our team designs and builds it.'], ['Launch', 'We go live and stay on hand after.']];
+const arrow = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+
+export function initDetail(ctx) {
+  const m = document.createElement('div');
+  m.className = 'modal'; m.hidden = true;
+  m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'dtT');
+  m.innerHTML = `<div class="m-back" data-close></div>
+    <div class="m-card wide" data-lenis-prevent>
+      <button class="m-x" type="button" data-close aria-label="Close">×</button>
+      <p class="lab" id="dtKind"></p>
+      <h2 id="dtT"></h2>
+      <p class="m-sub" id="dtIntro"></p>
+      <div class="dt-grid">
+        <div><h3 class="mono">What you get</h3><ul class="dt-list" id="dtOffers"></ul></div>
+        <div id="dtToolsBox"><h3 class="mono">Tools we use</h3><div class="dt-tools" id="dtTools"></div></div>
+      </div>
+      <h3 class="mono">How we work</h3>
+      <ol class="dt-steps">${steps.map((s, i) => `<li><em>0${i + 1}</em><b>${s[0]}</b><span>${s[1]}</span></li>`).join('')}</ol>
+      <button class="pill" type="button" id="dtGo"><span>Enquire about this</span><b class="arr">${arrow}</b></button>
+    </div>`;
+  document.body.append(m);
+  const $ = s => m.querySelector(s);
+  let idx = 0;
+  m.addEventListener('click', e => { if (e.target.closest('[data-close]')) ctx.modal.close(); });
+  $('#dtGo').addEventListener('click', () => {
+    const t = SERVICES[idx].title;
+    ctx.modal.close();
+    setTimeout(() => ctx.openEnquiry(t), 320);
+  });
+  ctx.openService = i => {
+    idx = i;
+    const s = SERVICES[i];
+    $('#dtKind').textContent = 'Service ' + String(i + 1).padStart(2, '0');
+    $('#dtT').textContent = s.title;
+    $('#dtIntro').textContent = s.intro || s.line;
+    $('#dtOffers').replaceChildren(...(s.offers || [s.line]).map(t => Object.assign(document.createElement('li'), { textContent: t })));
+    const tools = s.tools || [];
+    $('#dtToolsBox').hidden = !tools.length;
+    $('#dtTools').replaceChildren(...tools.map(t => Object.assign(document.createElement('span'), { textContent: t })));
+    ctx.modal.open(m);
+    m.querySelector('.m-card').scrollTop = 0;
+  };
+}

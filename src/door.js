@@ -43,7 +43,11 @@ export function initDoor(ctx) {
     inShade.style.opacity = 0.55 * (1 - k);
     const lc = `inset(${S.t}px ${W / 2 - 0.5}px ${S.b}px ${S.l}px round ${S.rad}px 0 0 0)`;
     const rc = `inset(${S.t}px ${S.r}px ${S.b}px ${W / 2 - 0.5}px round 0 ${S.rad}px 0 0)`;
-    leafL.style.clipPath = lc; leafR.style.clipPath = rc;
+    const closed = S.open < 0.002;
+    // fully closed: draw ONE seamless leaf so no hairline gap shows in the middle
+    const full = `inset(${S.t}px ${S.r}px ${S.b}px ${S.l}px round ${S.rad}px ${S.rad}px 0 0)`;
+    leafL.style.clipPath = closed ? full : lc; leafR.style.clipPath = rc;
+    leafR.style.visibility = closed ? 'hidden' : 'visible';
     leafL.style.transformOrigin = `${S.l}px 50%`;
     leafR.style.transformOrigin = `${W - S.r}px 50%`;
     const deg = S.open * 108, br = 1 - 0.7 * S.open;

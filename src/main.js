@@ -4,6 +4,7 @@ import '@fontsource-variable/inter-tight/wght.css';
 import '@fontsource/space-mono/400.css';
 import '@fontsource/space-mono/700.css';
 import '@fontsource/mrs-saint-delafield/400.css';
+import '@fontsource/great-vibes/400.css';
 import './style.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -11,10 +12,14 @@ import Lenis from 'lenis';
 import { initHero } from './hero.js';
 import { initDoor } from './door.js';
 import { initWork } from './work.js';
-import { initCore } from './core.js';
+import { initClients } from './clients.js';
 import { initSkills } from './skills.js';
 import { initContact } from './contact.js';
+import { initCore } from './core.js';
 import { initGallery } from './gallery.js';
+import { initTeam } from './team.js';
+import { initVisit } from './visit.js';
+import { initDetail } from './detail.js';
 import { initSales } from './sales.js';
 import { initForms } from './forms.js';
 
@@ -45,7 +50,6 @@ $$('.rise').forEach(r => {
 import logoRaw from './logo.svg?raw';
 const logoLight = logoRaw.replace(/fill="#fff"/g, 'fill="var(--lf)"').replace(/fill="#231f20"/g, 'fill="var(--ld)"').replace(/stroke="#fff"/g, 'stroke="var(--lf)"');
 $$('.logo').forEach(e => (e.innerHTML = logoLight));
-$('#heroLogo').innerHTML = logoLight;
 $('#frameLogo').innerHTML = logoLight;
 const secs = $$('.sec');
 const ctx = { gsap, ScrollTrigger, $, $$, H, RM, lenis: null, secs, pins: {}, setTheme: null };
@@ -58,6 +62,7 @@ secs.forEach(sec => {
     g.className = 'gap';
     g.style.height = `calc(var(--vh) * ${n})`;
     sec.after(g);
+    sec._gap = g;
   }
 });
 
@@ -120,6 +125,29 @@ ctx.N = id => (+$('#' + id).dataset.n / 100) * H();
 
 // theme for the top bar
 const bar = $('#bar');
+// glass bar: sliding highlight that follows hover / the active section, and a phone menu
+const ind = $('.m-ind', bar);
+const moveInd = el => {
+  el = el || $('.menu a.on', bar);
+  if (!el) { ind.style.opacity = 0; return; }
+  ind.style.opacity = 1;
+  ind.style.width = el.offsetWidth + 'px';
+  ind.style.transform = `translateX(${el.offsetLeft}px)`;
+};
+$$('.menu a', bar).forEach(a => {
+  a.addEventListener('mouseenter', () => moveInd(a));
+  a.addEventListener('focus', () => moveInd(a));
+});
+$('.menu', bar).addEventListener('mouseleave', () => moveInd());
+const mnav = $('#mnav');
+mnav.innerHTML = $$('.menu a', bar).map(a => `<a href="${a.getAttribute('href')}" data-go="${a.dataset.go}">${a.textContent}</a>`).join('');
+const burger = $('#burger');
+const setMenu = o => { bar.classList.toggle('open', o); burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); };
+burger.addEventListener('click', () => setMenu(!bar.classList.contains('open')));
+mnav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+document.addEventListener('click', e => { if (!e.target.closest('#bar')) setMenu(false); });
+addEventListener('resize', () => moveInd());
 let whyProgress = 0;
 ctx.setWhyProgress = p => { whyProgress = p; themeFor(); };
 const themeFor = () => {
@@ -129,29 +157,30 @@ const themeFor = () => {
   // the section currently covering the top edge
   let id = secs[0].id;
   secs.forEach(s => { if (y + 60 >= secTop(s.id)) id = s.id; });
-  let dark; // true => dark ink text
-  if (id === 'why') dark = whyProgress < 0.05 || (whyProgress > 0.62 && whyProgress < 0.86);
-  else dark = id === 'skills' || id === 'sales';
-  bar.dataset.theme = dark ? 'dark' : 'light';
-  $$('.menu a').forEach(a => a.classList.remove('on'));
-  const map = { why: whyProgress > 0.62 && whyProgress < 0.86 ? 'about' : '', work: 'services', core: 'expertise', gallery: 'gallery', skills: 'toolbox', sales: 'sales', contact: 'contact' };
-  if (map[id]) $(`.menu a[data-go="${map[id]}"]`)?.classList.add('on');
+  $$('.menu a, .mnav a').forEach(a => a.classList.remove('on'));
+  const map = { clients: 'clients', why: whyProgress > 0.62 && whyProgress < 0.86 ? 'about' : '', work: 'services', core: 'expertise', gallery: 'gallery', team: 'team', skills: 'toolbox', sales: 'sales', visit: 'contact', contact: 'contact' };
+  if (map[id]) $$(`.menu a[data-go="${map[id]}"], .mnav a[data-go="${map[id]}"]`).forEach(a => a.classList.add('on'));
+  moveInd();
+  bar.classList.toggle('compact', y > 40);
 };
 if (!RM) ScrollTrigger.create({ start: 0, end: 'max', onUpdate: themeFor });
-else bar.dataset.theme = 'light';
+else { bar.dataset.theme = 'light'; if (scrollY > 40) bar.classList.add('compact'); addEventListener('scroll', () => bar.classList.toggle('compact', scrollY > 40), { passive: true }); }
 
 // init modules
 initForms(ctx);
-const mods = [initHero, initDoor, initWork, initCore, initGallery, initSkills, initSales, initContact];
+initDetail(ctx);
+const mods = [initHero, initDoor, initClients, initWork, initCore, initGallery, initTeam, initSkills, initSales, initVisit, initContact];
 mods.forEach(m => m(ctx));
 
 // menu jumps to the right point inside each pinned section
 const targets = () => ({
   top: 0,
   about: secTop('why') + ctx.N('why') * 0.74,
+  clients: secTop('clients') + ctx.N('clients') * 0.5,
   services: secTop('work') + ctx.N('work') * 0.01,
   expertise: secTop('core') + ctx.N('core') * 0.02,
   gallery: secTop('gallery') + ctx.N('gallery') * 0.02,
+  team: secTop('team') + ctx.N('team') * 0.5,
   toolbox: secTop('skills') + ctx.N('skills') * 0.5,
   sales: secTop('sales') + ctx.N('sales') * 0.02,
   contact: secTop('contact')
@@ -162,7 +191,7 @@ document.addEventListener('click', e => {
   if (!a) return;
   e.preventDefault();
   if (RM) {
-    const idm = { about: 'why', services: 'work', expertise: 'core', gallery: 'gallery', toolbox: 'skills', sales: 'sales', contact: 'contact', top: 'hero' }[a.dataset.go];
+    const idm = { about: 'why', clients: 'clients', services: 'work', expertise: 'core', gallery: 'gallery', team: 'team', toolbox: 'skills', sales: 'sales', contact: 'contact', top: 'hero' }[a.dataset.go];
     document.getElementById(idm)?.scrollIntoView();
     return;
   }
