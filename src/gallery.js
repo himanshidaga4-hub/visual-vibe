@@ -33,14 +33,16 @@ export function initGallery(ctx) {
   let items = [], page = 0, entered = RM, busy = false;
   const pages = () => Math.max(1, Math.ceil(items.length / L.per));
 
-  const fill = (box, it, i) => {
+  const fill = (box, it, i, span) => {
     if (it.url) {
       const img = new Image();
       img.src = it.url; img.alt = it.title || 'Visual Vibe gallery photo';
       img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
       box.append(img);
     } else {
-      const sc = makeScreen(it.kind, mobile ? 480 : 640, mobile ? 480 : 480, '');
+      const sc = makeScreen(it.kind, 640, 400, '');
+      box.classList.add('ph');
+      box.parentElement && box.parentElement.classList.add('ph');
       sc.draw(2.4);
       sc.canvas.setAttribute('role', 'img'); sc.canvas.setAttribute('aria-label', it.title + ' preview');
       box.append(sc.canvas);
@@ -62,12 +64,13 @@ export function initGallery(ctx) {
       $('.mono', f).textContent = pad(page * L.per + k + 1);
       $('b', f).textContent = it.title || '';
       $('small', f).textContent = it.caption || '';
-      fill($('.g-img', f), it, k);
+      fill($('.g-img', f), it, k, sp[k]);
+      if (!it.url) f.classList.add('ph');
       track.append(f);
     });
     pager.hidden = pages() < 2;
     pageEl.textContent = (page + 1) + ' / ' + pages();
-    num.textContent = pad(items.length);
+    num.textContent = pad(items.filter(i => i.url).length);
     if (!RM) {
       const cards = [...track.children];
       if (entered) gsap.fromTo(cards, { opacity: 0, y: 30, scale: 0.95 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
@@ -102,6 +105,9 @@ export function initGallery(ctx) {
     } });
     gsap.fromTo('.g-head', { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 0.8 + 'px', end: 'top top', scrub: true } });
   }
+
+  let rt;
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!items.some(i => i.url)) draw(); }, 300); });
 
   fetch('/api/gallery', { headers: { Accept: 'application/json' } })
     .then(r => (r.ok ? r.json() : []))

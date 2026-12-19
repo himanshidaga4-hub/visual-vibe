@@ -666,3 +666,12 @@ html.rm .s-dots{display:none}
 .g-pager .mono{color:var(--dim)}
 html.rm .g-pager{display:none}
 html.rm .g-track{height:auto;grid-auto-rows:clamp(120px,22vh,200px);grid-template-rows:none}
+
+/* placeholder tiles (before real photos are uploaded): whole preview visible, title always shown */
+.g-card.ph{background:radial-gradient(120% 120% at 20% 10%,rgba(43,172,226,.22),var(--panel) 60%)}
+.g-card.ph .g-img{background:none}
+.g-card.ph .g-img canvas{position:absolute;left:14px;right:14px;top:14px;bottom:46px;width:calc(100% - 28px);height:calc(100% - 60px);object-fit:contain;border-radius:10px}
+.g-card.ph:hover .g-img canvas{transform:none}
+.g-card.ph figcaption{opacity:1;transform:none;background:none;padding:0 16px 12px;align-items:center}
+.g-card.ph figcaption small{display:none}
+.g-card.ph figcaption b{font-size:clamp(14px,1.2vw,18px)}
