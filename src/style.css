@@ -276,7 +276,7 @@ h1 i,h2 i,h3 i{font-weight:300;color:var(--b)}
   .cnt.tl,.cnt.bl{left:var(--gut)}.cnt.tr,.cnt.br{right:var(--gut)}
   .cnt.tl,.cnt.tr{top:calc(var(--vh)*9)}.cnt.bl,.cnt.br{bottom:calc(var(--vh)*9)}
   .ab-grid{grid-template-columns:1fr;gap:12px}
-  .arch-frame{height:calc(var(--vh)*26);margin-bottom:8px}
+  .arch-frame{width:min(56vw,calc(var(--vh)*26));height:auto;aspect-ratio:1/1;margin-bottom:8px}
   .about-c{padding:calc(var(--vh)*9) var(--gut) calc(var(--vh)*3);align-items:start}
   .ab-text h2{font-size:clamp(22px,6.4vw,30px);margin-bottom:10px}
   .ab-text .lab{margin-bottom:10px}

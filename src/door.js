@@ -26,7 +26,9 @@ export function initDoor(ctx) {
   const A = () => {
     const W = innerWidth, h = H(), m = mobile();
     const aw = m ? Math.min(W * 0.74, h * 0.5) : Math.min(W * 0.4, h * 0.52);
-    const t = m ? h * 0.24 : h * 0.09, b = m ? h * 0.2 : h * 0.09;
+    // on a phone the doorway keeps a sensible shape even on very tall screens
+    const ah = m ? Math.min(h * 0.56, aw * 1.7) : h - h * 0.18;
+    const t = m ? h * 0.52 - ah / 2 : h * 0.09, b = m ? h - (h * 0.52 + ah / 2) : h * 0.09;
     return { aw, t, b, l: (W - aw) / 2, r: (W - aw) / 2, rad: aw / 2 };
   };
 
