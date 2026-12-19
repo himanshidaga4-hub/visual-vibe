@@ -51,22 +51,17 @@ export function initSales(ctx) {
   }
 
   // the dial plays by itself: every few seconds the hand turns to the next stage
-  const dots = document.createElement('div');
-  dots.className = 's-dots';
-  msBox.parentElement.append(dots);
-  const btns = SALES.map((m, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.setAttribute('aria-label', 'Show stage ' + (i + 1) + ': ' + m.title);
-    b.addEventListener('click', () => show(i));
-    dots.append(b);
-    return b;
-  });
+  const arrows = document.createElement('div');
+  arrows.className = 'w-arrows';
+  arrows.innerHTML = '<button type="button" aria-label="Previous stage">\u2190</button><button type="button" aria-label="Next stage">\u2192</button>';
+  msBox.parentElement.append(arrows);
+  arrows.children[0].addEventListener('click', () => show(idx - 1));
+  arrows.children[1].addEventListener('click', () => show(idx + 1));
   let idx = -1, paused = false, last = performance.now();
   const show = i => {
     const first = idx < 0;
     idx = ((i % SALES.length) + SALES.length) % SALES.length;
     last = performance.now();
-    btns.forEach((b, j) => b.classList.toggle('on', j === idx));
     items.forEach((el, j) => {
       gsap.killTweensOf(el);
       if (j === idx) gsap.fromTo(el, { opacity: first ? 1 : 0, y: first ? 0 : 20 }, { opacity: 1, y: 0, duration: 0.6, delay: first ? 0 : 0.25, ease: 'power2.out' });

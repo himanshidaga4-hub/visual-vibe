@@ -31,7 +31,7 @@ if (SECRET.length < 16) {
 }
 
 /* ---------- storage ---------- */
-let db = { enquiries: [], feedback: [], gallery: [], team: [], clients: [] };
+let db = { enquiries: [], feedback: [], gallery: [], team: [], clients: [], work: [] };
 const AUTO_PUBLISH = process.env.AUTO_PUBLISH_FEEDBACK === '1';
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) }; } catch (e) { /* first run */ }
 let writing = Promise.resolve();
@@ -178,7 +178,8 @@ app.get('/api/admin/data', admin, (req, res) => {
     gallery: db.gallery.map(g => ({ id: g.id, url: '/uploads/' + g.file, title: g.title, caption: g.caption, createdAt: g.createdAt })),
     clients: db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? '/uploads/' + c.file : '' })),
     team: db.team.map(publicTeam),
-    stats: { enquiries: enquiries.length, newEnquiries: enquiries.filter(e => e.status === 'new').length, feedback: feedback.length, rating: Math.round(avg * 10) / 10, gallery: db.gallery.length }
+    work: db.work.map(publicWork),
+    stats: { enquiries: enquiries.length, newEnquiries: enquiries.filter(e => e.status === 'new').length, feedback: feedback.length, rating: Math.round(avg * 10) / 10, gallery: db.gallery.length, work: db.work.length }
   });
 });
 app.patch('/api/admin/enquiries/:id', admin, small, async (req, res) => {
@@ -204,10 +205,10 @@ app.patch('/api/admin/feedback/:id', admin, small, async (req, res) => {
 app.post('/api/admin/clients', admin, express.json({ limit: '8mb' }), async (req, res) => {
   const b = req.body || {};
   const name = clean(b.name, 80);
-  if (!name) return res.status(400).json({ ok: false, error: 'Please enter the client name.' });
-  if (db.clients.length >= 24) return res.status(400).json({ ok: false, error: 'Client list is full (24). Remove one first.' });
+  if (!name) return res.status(400).json({ ok: false, error: 'Please enter the brand name.' });
+  if (db.clients.length >= 24) return res.status(400).json({ ok: false, error: 'Brand list is full (24). Remove one first.' });
   let file = '';
-  if (b.data) { const r = await storeImage(b.data); if (r.error) return res.status(400).json({ ok: false, error: r.error }); file = r.file; }
+  if (b.data) { const r = await storeImage(b.data, 'png'); if (r.error) return res.status(400).json({ ok: false, error: r.error }); file = r.file; }
   db.clients.push({ id: crypto.randomUUID(), name, file, createdAt: new Date().toISOString() });
   await save(); res.json({ ok: true });
 });
@@ -243,12 +244,13 @@ const sniff = b => {
   if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'webp';
   return null;
 };
-const storeImage = async data => {
+const storeImage = async (data, only) => {
   if (typeof data !== 'string') return { error: 'No image received.' };
   const buf = Buffer.from(data.replace(/^data:image\/[a-z+.-]+;base64,/i, ''), 'base64');
   if (!buf.length || buf.length > 5 * 1024 * 1024) return { error: 'Image must be under 5 MB.' };
   const ext = sniff(buf);
   if (!ext) return { error: 'Only PNG, JPG or WebP images are allowed.' };
+  if (only && ext !== only) return { error: 'Please upload a ' + only.toUpperCase() + ' image.' };
   const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
   await fsp.writeFile(path.join(UPLOAD_DIR, file), buf);
   return { file };
@@ -298,6 +300,33 @@ app.delete('/api/admin/gallery/:id', admin, async (req, res) => {
   const [g] = db.gallery.splice(i, 1);
   await save();
   fsp.unlink(path.join(UPLOAD_DIR, path.basename(g.file))).catch(() => {});
+  res.json({ ok: true });
+});
+
+/* Our work: projects shown on the dome (managed in the admin panel) */
+const publicWork = w => ({ id: w.id, title: w.title, category: w.category, description: w.description, link: w.link, image: '/uploads/' + w.file, createdAt: w.createdAt });
+app.get('/api/work', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json(db.work.map(publicWork));
+});
+app.post('/api/admin/work', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const b = req.body || {};
+  const title = clean(b.title, 80);
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the project title.' });
+  if (db.work.length >= 60) return res.status(400).json({ ok: false, error: 'Our work is full (60 projects). Delete one first.' });
+  let link = clean(b.link, 300);
+  if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The link must start with http:// or https://' });
+  const r = await storeImage(b.data);
+  if (r.error) return res.status(400).json({ ok: false, error: r.error });
+  db.work.push({ id: crypto.randomUUID(), title, category: clean(b.category, 60), description: clean(b.description, 600, true), link, file: r.file, createdAt: new Date().toISOString() });
+  await save(); res.json({ ok: true });
+});
+app.delete('/api/admin/work/:id', admin, async (req, res) => {
+  const i = db.work.findIndex(x => x.id === req.params.id);
+  if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const [w] = db.work.splice(i, 1);
+  await save();
+  fsp.unlink(path.join(UPLOAD_DIR, path.basename(w.file))).catch(() => {});
   res.json({ ok: true });
 });
 

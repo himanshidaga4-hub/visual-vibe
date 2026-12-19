@@ -1,28 +1,35 @@
 import { SERVICES } from './data.js';
 import { makeScreen } from './screens.js';
 
-// Gallery as a bento grid: tiles of different sizes that fill one screen, so nothing needs scrolling.
-// Eight tiles fit on a page; with more photos, the arrows turn the page.
+// Gallery as a mosaic grid (7 columns): tiles of different sizes that fill one screen, so nothing needs scrolling.
+// Fourteen tiles fit on a page; with more photos, the arrows turn the page.
 // Photos come from the admin panel (/api/gallery). Until some are uploaded, the tiles are drawn
 // from the service previews.
-const DESK = { cols: 4, rows: 4, per: 8, spans: {
-  1: [[4, 4]],
-  2: [[2, 4], [2, 4]],
-  3: [[2, 4], [2, 2], [2, 2]],
-  4: [[2, 2], [2, 2], [2, 2], [2, 2]],
-  5: [[2, 2], [2, 2], [1, 2], [1, 2], [2, 2]],
-  6: [[2, 2], [1, 2], [1, 2], [2, 1], [2, 1], [4, 1]],
-  7: [[2, 2], [1, 1], [1, 1], [2, 1], [1, 2], [3, 1], [3, 1]],
-  8: [[2, 2], [1, 1], [1, 1], [2, 1], [1, 2], [2, 1], [1, 1], [3, 1]]
-} };
-const MOB = { cols: 2, rows: 5, per: 6, spans: {
-  1: [[2, 5]],
-  2: [[2, 3], [2, 2]],
-  3: [[2, 2], [2, 2], [2, 1]],
-  4: [[2, 2], [1, 2], [1, 2], [2, 1]],
-  5: [[2, 2], [1, 1], [1, 1], [2, 1], [2, 1]],
-  6: [[2, 2], [1, 1], [1, 1], [1, 2], [1, 1], [1, 1]]
-} };
+const DESK = { cols: 7, rows: 4, per: 14 };
+const MOB = { cols: 2, rows: 5, per: 6 };
+
+// Cut the grid (cols x rows) into exactly n rectangles, so every page is a full mosaic with no gaps.
+// The largest piece is always cut across its longer side, with a slightly different split each time.
+const RATIO = [0.5, 0.42, 0.58, 0.46, 0.54];
+function mosaic(cols, rows, n) {
+  const rects = [{ c: 1, r: 1, w: cols, h: rows }];
+  let k = 0;
+  while (rects.length < n) {
+    rects.sort((a, b) => b.w * b.h - a.w * a.h);
+    const t = rects.find(x => x.w > 1 || x.h > 1);
+    if (!t) break;
+    rects.splice(rects.indexOf(t), 1);
+    const ratio = RATIO[k++ % RATIO.length];
+    if (t.w >= t.h || t.h === 1) {
+      const cut = Math.min(t.w - 1, Math.max(1, Math.round(t.w * ratio)));
+      rects.push({ c: t.c, r: t.r, w: cut, h: t.h }, { c: t.c + cut, r: t.r, w: t.w - cut, h: t.h });
+    } else {
+      const cut = Math.min(t.h - 1, Math.max(1, Math.round(t.h * ratio)));
+      rects.push({ c: t.c, r: t.r, w: t.w, h: cut }, { c: t.c, r: t.r + cut, w: t.w, h: t.h - cut });
+    }
+  }
+  return rects.sort((a, b) => a.r - b.r || a.c - b.c);
+}
 
 export function initGallery(ctx) {
   const { gsap, ScrollTrigger, $, H, RM } = ctx;
@@ -52,14 +59,14 @@ export function initGallery(ctx) {
   const draw = () => {
     track.innerHTML = '';
     const slice = items.slice(page * L.per, page * L.per + L.per);
-    const sp = L.spans[slice.length] || [];
+    const sp = mosaic(L.cols, L.rows, slice.length);
     track.style.setProperty('--gc', L.cols);
     track.style.setProperty('--gr', L.rows);
     slice.forEach((it, k) => {
       const f = document.createElement('figure');
       f.className = 'g-card';
-      f.style.gridColumn = 'span ' + sp[k][0];
-      f.style.gridRow = 'span ' + sp[k][1];
+      f.style.gridColumn = sp[k].c + ' / span ' + sp[k].w;
+      f.style.gridRow = sp[k].r + ' / span ' + sp[k].h;
       f.innerHTML = '<div class="g-img"></div><figcaption><span class="mono"></span><b></b><small></small></figcaption>';
       $('.mono', f).textContent = pad(page * L.per + k + 1);
       $('b', f).textContent = it.title || '';

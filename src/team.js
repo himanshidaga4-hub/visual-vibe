@@ -35,9 +35,9 @@ export function initTeam(ctx) {
   // click a node that has children to fold / unfold its branch
   const makeToggle = (el, cls, label) => {
     el.classList.add('has');
-    el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('aria-expanded', 'true');
+    el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('aria-expanded', String(!tree.classList.contains(cls)));
     el.setAttribute('aria-label', label);
-    const tg = document.createElement('span'); tg.className = 'tog'; tg.textContent = '\u2212'; tg.setAttribute('aria-hidden', 'true');
+    const tg = document.createElement('span'); tg.className = 'tog'; tg.textContent = tree.classList.contains(cls) ? '+' : '\u2212'; tg.setAttribute('aria-hidden', 'true');
     $('.av', el).append(tg);
     const flip = () => {
       const off = tree.classList.toggle(cls);
@@ -56,6 +56,7 @@ export function initTeam(ctx) {
     if (tl) { tl.scrollTrigger?.kill(); tl.kill(); tl = null; }
     tree.innerHTML = '';
     tree.classList.remove('off1', 'off2');
+    tree.classList.add('off1');   // the founder shows big on his own; click to open the team
     const mg = people.filter(p => p.level === 'manager'), mb = people.filter(p => p.level === 'member');
     const empty = !people.length;
     const managers = empty ? [{ name: 'Manager', role: 'Name to be added', ph: true }] : mg;

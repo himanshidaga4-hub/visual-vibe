@@ -33,10 +33,18 @@ export function initCore(ctx) {
     tabs.append(t);
   });
   const projs = $$('.proj', stageEl), tabEls = $$('button', tabs), num = $('#cNum');
-  if (RM) { tabEls.forEach(t => (t.style.display = 'none')); return; }
+  if (RM) { tabEls.forEach(t => (t.style.display = 'none')); $('#cArrows').style.display = 'none'; return; }
 
-  const setTab = i => { tabEls.forEach((t, j) => t.classList.toggle('on', i === j)); num.textContent = '0' + (i + 1); };
+  let curK = 0;
+  const setTab = i => { curK = i; tabEls.forEach((t, j) => t.classList.toggle('on', i === j)); num.textContent = '0' + (i + 1); };
   setTab(0);
+  const go = k => {
+    const n = EXPERTISE.length;
+    k = ((k % n) + n) % n;
+    ctx.scrollTo(ctx.secTop('core') + ctx.N('core') * (k / n + 0.02));
+  };
+  $('#cPrev').addEventListener('click', () => go(curK - 1));
+  $('#cNext').addEventListener('click', () => go(curK + 1));
 
   const tl = gsap.timeline({
     defaults: { ease: 'none' },

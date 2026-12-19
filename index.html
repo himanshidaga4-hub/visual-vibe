@@ -26,7 +26,9 @@
     <a href="#about" data-go="about">About</a>
     <a href="#clients" data-go="clients">Trusted by</a>
     <a href="#work" data-go="services">Services</a>
+    <a href="#enquiry" data-go="enquiry">Enquiry</a>
     <a href="#core" data-go="expertise">Expertise</a>
+    <a href="#ourwork" data-go="ourwork">Our work</a>
     <a href="#skills" data-go="toolbox">Toolbox</a>
     <a href="#team" data-go="team">Team</a>
     <a href="#sales" data-go="sales">Sales</a>
@@ -114,12 +116,12 @@
   </div>
 </template>
 
-<!-- 2b. ORGANISATIONS WHO TRUST US -->
+<!-- 2b. BRANDS WHO TRUST US -->
 <section id="clients" class="sec" data-n="130">
   <div class="rise"></div>
   <div class="stage">
     <div class="cl-wrap">
-      <div class="cl-head"><p class="lab">Organisations who trust us</p><h2>Organisations who <i>trust us</i></h2></div>
+      <div class="cl-head"><p class="lab">Brands who trust us</p><h2>Brands who <i>trust us</i></h2></div>
       <div class="cl-logos" id="clLogos" hidden></div>
       <div class="cl-quotes" id="clQuotes"></div>
       <div class="cl-cta"><button class="watch" type="button" data-feedback>Share your feedback ↗</button></div>
@@ -136,7 +138,7 @@
     <div class="floor"></div>
     <div class="w-head">
       <p class="lab">Our services</p>
-      <p class="mono now">Now showing</p>
+      <p class="mono now">Drag sideways · click to explore</p>
       <div class="w-count"><b id="wNum">01</b><span> / 07</span></div>
       <div class="w-arrows"><button id="wPrev" type="button" aria-label="Previous service">←</button><button id="wNext" type="button" aria-label="Next service">→</button></div>
     </div>
@@ -145,7 +147,32 @@
       <p class="mono kind" id="wKind"></p>
       <h3 id="wTitle"></h3>
       <p id="wLine"></p>
-      <div class="w-acts"><button class="watch" id="wExplore" type="button">Explore ↗</button><button class="watch" id="wWatch" type="button">Enquire about this ↗</button></div>
+      <div class="w-acts"><button class="watch" id="wWatch" type="button">Enquire about this ↗</button></div>
+    </div>
+    <div class="dim"></div>
+  </div>
+</section>
+
+<!-- 3b. ENQUIRY (full form, no button) -->
+<section id="enquiry" class="sec" data-n="30">
+  <div class="rise"></div>
+  <div class="stage">
+    <div class="glow"></div>
+    <div class="eq-wrap">
+      <div class="eq-text">
+        <p class="lab">Enquiry</p>
+        <h2>Tell us about <i>your idea</i></h2>
+        <p class="eq-sub">Share a few details and our team will get back to you.</p>
+        <ul class="eq-info mono" id="eqInfo"></ul>
+      </div>
+      <div class="eq-card" id="eqCard">
+        <form class="m-form" id="eqForm" novalidate></form>
+        <div class="eq-ok" id="eqOk" hidden>
+          <p class="lab">Enquiry</p>
+          <h2>Thank you, <i>we got it</i></h2>
+          <p class="m-sub">Your enquiry has reached the Visual Vibe team. We will get back to you soon.</p>
+        </div>
+      </div>
     </div>
     <div class="dim"></div>
   </div>
@@ -155,9 +182,23 @@
 <section id="core" class="sec" data-n="330">
   <div class="rise"></div>
   <div class="stage">
-    <div class="c-top"><p class="lab">Our expertise</p><div class="c-count"><b id="cNum">01</b><span> / 02</span></div></div>
+    <div class="c-top"><p class="lab">Our expertise</p><div class="c-count"><b id="cNum">01</b><span> / 02</span></div><div class="w-arrows" id="cArrows"><button id="cPrev" type="button" aria-label="Previous expertise">←</button><button id="cNext" type="button" aria-label="Next expertise">→</button></div></div>
     <div class="c-stage" id="cStage"></div>
     <div class="c-tabs" id="cTabs"></div>
+    <div class="dim"></div>
+  </div>
+</section>
+
+<!-- 4b. OUR WORK (dome of projects) -->
+<section id="ourwork" class="sec" data-n="120">
+  <div class="rise"></div>
+  <div class="stage">
+    <canvas id="owCanvas" aria-label="Our work: drag to look around, click a project to open it"></canvas>
+    <div class="ow-shade"></div>
+    <div class="ow-head"><p class="lab">Our work</p><p class="mono ow-hint">Drag to look around · click a project</p><div class="w-count"><b id="owNum">00</b><span> projects</span></div></div>
+    <span class="ow-coord l mono" id="owL">0.000000</span><span class="ow-coord r mono" id="owR">0.000000</span>
+    <div class="ow-tip mono" id="owTip" hidden></div>
+    <div class="ow-ticker mono" aria-hidden="true"><div class="ow-tr" id="owTr"></div></div>
     <div class="dim"></div>
   </div>
 </section>
@@ -185,7 +226,7 @@
 <section id="team" class="sec" data-n="140">
   <div class="rise"></div>
   <div class="stage">
-    <div class="t-head"><p class="lab">Our team</p><h2>The people behind <i>Visual Vibe</i></h2><p class="mono t-hint">Click a person to fold or unfold their branch</p></div>
+    <div class="t-head"><p class="lab">Our team</p><h2>The people behind <i>Visual Vibe</i></h2><p class="mono t-hint" id="tHint">Click the founder to meet the team</p></div>
     <div class="tree" id="tree"></div>
     <div class="dim"></div>
   </div>

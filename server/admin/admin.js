@@ -41,7 +41,7 @@ function showLogin(msg) {
     }
   },
     h('h1', {}, 'Visual Vibe ', h('i', {}, 'Admin')),
-    h('p', { class: 'mono' }, 'Enquiries, feedback and gallery'),
+    h('p', { class: 'mono' }, 'Enquiries, feedback, our work and gallery'),
     h('label', {}, h('span', { class: 'mono' }, 'Username'), u),
     h('label', {}, h('span', { class: 'mono' }, 'Password'), p),
     err, btn);
@@ -67,12 +67,13 @@ function render() {
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'New enquiries'), h('b', { class: 'hl' }, s.newEnquiries)),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'All enquiries'), h('b', {}, s.enquiries)),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Feedback · avg rating'), h('b', {}, s.feedback ? `${s.feedback} · ${s.rating}★` : '0')),
-    h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Gallery photos'), h('b', {}, s.gallery)));
+    h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Gallery photos'), h('b', {}, s.gallery)),
+    h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Our work projects'), h('b', {}, s.work)));
   const mkTab = (id, label) => h('button', { class: 'tab' + (tab === id ? ' on' : ''), type: 'button', onclick: () => { tab = id; render(); } }, label);
   const csvBtn = tab === 'enquiries' ? h('a', { class: 'btn', href: '/api/admin/enquiries.csv' }, 'Export CSV')
     : tab === 'feedback' ? h('a', { class: 'btn', href: '/api/admin/feedback.csv' }, 'Export CSV') : null;
-  const tabs = h('div', { class: 'tabs' }, mkTab('enquiries', 'Enquiries'), mkTab('feedback', 'Feedback'), mkTab('gallery', 'Gallery'), mkTab('team', 'Team'), mkTab('clients', 'Organisations'), h('span', { class: 'sp' }), csvBtn);
-  const body = tab === 'enquiries' ? viewEnquiries() : tab === 'feedback' ? viewFeedback() : tab === 'team' ? viewTeam() : tab === 'clients' ? viewClients() : viewGallery();
+  const tabs = h('div', { class: 'tabs' }, mkTab('enquiries', 'Enquiries'), mkTab('feedback', 'Feedback'), mkTab('work', 'Our work'), mkTab('gallery', 'Gallery'), mkTab('team', 'Team'), mkTab('clients', 'Brands'), h('span', { class: 'sp' }), csvBtn);
+  const body = tab === 'enquiries' ? viewEnquiries() : tab === 'feedback' ? viewFeedback() : tab === 'team' ? viewTeam() : tab === 'clients' ? viewClients() : tab === 'work' ? viewWork() : viewGallery();
   app.replaceChildren(h('div', { class: 'wrap' }, top, stats, tabs, body));
 }
 
@@ -111,7 +112,8 @@ function viewFeedback() {
 }
 
 // Resize big photos in the browser before upload (max 1800px, JPEG) so uploads stay small and fast.
-const prepare = (file, max = 1800) => new Promise((resolve, reject) => {
+// Brand logos stay PNG (kept transparent).
+const prepare = (file, max = 1800, png = false) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
@@ -119,8 +121,8 @@ const prepare = (file, max = 1800) => new Promise((resolve, reject) => {
     const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-    resolve(c.toDataURL('image/jpeg', 0.86));
+    const g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, 0, 0, c.width, c.height);
+    resolve(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86));
   };
   img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file is not a readable image.')); };
   img.src = url;
@@ -157,31 +159,67 @@ function viewGallery() {
   return h('div', {}, form, grid);
 }
 
+function viewWork() {
+  const title = h('input', { maxlength: 80, required: true, placeholder: 'e.g. Billing software for a retail chain' });
+  const cat = h('input', { maxlength: 60, placeholder: 'e.g. Web app, Branding, Marketing' });
+  const desc = h('textarea', { maxlength: 600, rows: 3, placeholder: 'A few lines about the project (optional)' });
+  const link = h('input', { type: 'url', maxlength: 300, placeholder: 'https://... (optional, a live link or case study)' });
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', required: true });
+  const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Add to Our work');
+  const form = h('form', {
+    class: 'up',
+    onsubmit: async e => {
+      e.preventDefault();
+      if (!file.files[0]) return;
+      btn.disabled = true; btn.textContent = 'Uploading…';
+      try {
+        const data = await prepare(file.files[0], 1600);
+        await api('/api/admin/work', { method: 'POST', body: { title: title.value, category: cat.value, description: desc.value, link: link.value, data } });
+        toast('Project added to Our work'); load();
+      } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add to Our work'; }
+    }
+  },
+    h('p', { class: 'wide mono' }, 'Projects here appear on the "Our work" dome on the website. Use a screenshot or cover image of the project.'),
+    h('label', {}, h('span', { class: 'mono' }, 'Project title'), title),
+    h('label', {}, h('span', { class: 'mono' }, 'Category'), cat),
+    h('label', { class: 'wide' }, h('span', { class: 'mono' }, 'Description'), desc),
+    h('label', {}, h('span', { class: 'mono' }, 'Link'), link),
+    h('label', {}, h('span', { class: 'mono' }, 'Cover image (PNG, JPG or WebP)'), file),
+    h('div', { class: 'wide' }, btn));
+  const grid = state.work.length
+    ? h('div', { class: 'grid' }, state.work.map(w => h('figure', { class: 'ph' },
+      h('img', { src: w.image, alt: w.title, loading: 'lazy' }),
+      h('div', {}, h('b', {}, w.title), h('small', {}, [w.category, w.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('project', '/api/admin/work/' + w.id) }, 'Delete')))))
+    : h('p', { class: 'empty' }, 'No projects yet. Until you add some, the website shows the "Our work" dome with service previews.');
+  return h('div', {}, form, grid);
+}
+
 function viewClients() {
-  const name = h('input', { maxlength: 80, required: true, placeholder: 'Organisation name' });
-  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
-  const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Add organisation');
+  const name = h('input', { maxlength: 80, required: true, placeholder: 'Brand name' });
+  const file = h('input', { type: 'file', accept: 'image/png' });
+  const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Add brand');
   const form = h('form', {
     class: 'up',
     onsubmit: async e => {
       e.preventDefault(); btn.disabled = true; btn.textContent = 'Adding…';
       try {
-        const data = file.files[0] ? await prepare(file.files[0], 600) : '';
+        const data = file.files[0] ? await prepare(file.files[0], 600, true) : '';
         await api('/api/admin/clients', { method: 'POST', body: { name: name.value, data } });
-        toast('Client added'); load();
-      } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add organisation'; }
+        toast('Brand added'); load();
+      } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add brand'; }
     }
   },
-    h('p', { class: 'wide mono' }, 'Organisations appear on the website under "Organisations who trust us". Logo is optional; without it the name is shown.'),
+    h('p', { class: 'wide mono' }, 'Brands appear on the website under "Brands who trust us". Upload the logo as a PNG (transparent background looks best); without a logo the name is shown.'),
     h('label', {}, h('span', { class: 'mono' }, 'Name'), name),
-    h('label', {}, h('span', { class: 'mono' }, 'Logo (optional)'), file),
+    h('label', {}, h('span', { class: 'mono' }, 'Logo (PNG, optional)'), file),
     h('div', { class: 'wide' }, btn));
   const list = state.clients.length
     ? h('div', { class: 'grid' }, state.clients.map(c => h('figure', { class: 'ph' },
       c.logo ? h('img', { src: c.logo, alt: c.name, loading: 'lazy' }) : null,
       h('div', {}, h('b', {}, c.name),
-        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('client', '/api/admin/clients/' + c.id) }, 'Remove')))))
-    : h('p', { class: 'empty' }, 'No organisations added yet.');
+        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('brand', '/api/admin/clients/' + c.id) }, 'Remove')))))
+    : h('p', { class: 'empty' }, 'No brands added yet.');
   return h('div', {}, form, list);
 }
 

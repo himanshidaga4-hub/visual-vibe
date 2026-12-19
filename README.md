@@ -32,3 +32,10 @@ All text lives in `src/data.js` (services, expertise, sales stages) and `index.h
 - Feedback sent through the "Give feedback" form is published automatically in the "Our clients" section (AUTO_PUBLISH_FEEDBACK=1 in `.env`). In `/admin` → Feedback you can press **Hide from website** on any review. Set AUTO_PUBLISH_FEEDBACK=0 if you want to approve each review first.
 - To publish every feedback automatically, set `AUTO_PUBLISH_FEEDBACK=1` in `.env`.
 - `/admin` → Clients lets you add client names and logos (shown in "Our clients").
+
+## Our work, Brands and the other new parts
+
+- **Our work** (dome of projects, after Expertise): add projects in the admin panel under **Our work** (title, category, description, optional link, cover image). Until you add some, the dome shows sample tiles from the services.
+- **Brands who trust us**: add brands in the admin panel under **Brands**. Upload the logo as a **PNG** (transparent background looks best); it shows inside a rounded square tile.
+- **Enquiry** (after Services): a full enquiry form on the page itself. Enquiries land in the admin panel.
+- **Gallery**: 7-column mosaic; add photos in the admin panel under **Gallery**.

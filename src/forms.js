@@ -9,6 +9,31 @@ export function initForms(ctx) {
   const { $ } = ctx;
   let lastFocus = null, current = null;
 
+  // shared submit logic for the pop-up forms and the inline enquiry form
+  const wire = (form, err, send, cfg, onOk) => {
+    const showErr = t => { err.hidden = false; err.innerHTML = t; };
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      err.hidden = true;
+      if (!form.reportValidity()) return;
+      const data = Object.fromEntries(new FormData(form).entries());
+      send.disabled = true; send.classList.add('busy');
+      try {
+        const r = await fetch(cfg.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
+        let j = null; try { j = await r.json(); } catch (x) { /* not json */ }
+        if (!r.ok || !j || !j.ok) throw new Error(j && j.error ? j.error : 'unavailable');
+        form.reset();
+        onOk(j);
+      } catch (x) {
+        const sub = encodeURIComponent(cfg.mailSubject);
+        const body = encodeURIComponent(Object.entries(data).filter(([k, v]) => k !== 'website' && v).map(([k, v]) => k + ': ' + v).join('\n'));
+        showErr(x.message && x.message !== 'unavailable' && !/fetch|network|json/i.test(x.message)
+          ? esc(x.message)
+          : `We couldn't send this right now. Please try again, or <a href="mailto:${BRAND.email}?subject=${sub}&body=${body}">email us directly</a>.`);
+      } finally { send.disabled = false; send.classList.remove('busy'); }
+    });
+  };
+
   const make = cfg => {
     const m = document.createElement('div');
     m.className = 'modal'; m.hidden = true;
@@ -35,37 +60,18 @@ export function initForms(ctx) {
         </div>
       </div>`;
     document.body.append(m);
-    const form = $('form', m), err = $('.m-err', m), send = $('.m-send', m);
-    const showErr = t => { err.hidden = false; err.innerHTML = t; };
-
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
-      err.hidden = true;
-      if (!form.reportValidity()) return;
-      const data = Object.fromEntries(new FormData(form).entries());
-      send.disabled = true; send.classList.add('busy');
-      try {
-        const r = await fetch(cfg.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
-        let j = null; try { j = await r.json(); } catch (x) { /* not json */ }
-        if (!r.ok || !j || !j.ok) throw new Error(j && j.error ? j.error : 'unavailable');
-        $('.m-body', m).hidden = true; $('.m-ok', m).hidden = false;
-        $('.m-ok .m-sub', m).textContent = j.published === false && cfg.okPending ? cfg.okPending : cfg.okText;
-        $('.m-ok .pill', m).focus();
-        form.reset(); m.querySelectorAll('.stars label').forEach(l => l.classList.remove('on'));
-      } catch (x) {
-        const sub = encodeURIComponent(cfg.mailSubject);
-        const body = encodeURIComponent(Object.entries(data).filter(([k, v]) => k !== 'website' && v).map(([k, v]) => k + ': ' + v).join('\n'));
-        showErr(x.message && x.message !== 'unavailable' && !/fetch|network|json/i.test(x.message)
-          ? esc(x.message)
-          : `We couldn't send this right now. Please try again, or <a href="mailto:${BRAND.email}?subject=${sub}&body=${body}">email us directly</a>.`);
-      } finally { send.disabled = false; send.classList.remove('busy'); }
+    wire($('form', m), $('.m-err', m), $('.m-send', m), cfg, j => {
+      $('.m-body', m).hidden = true; $('.m-ok', m).hidden = false;
+      $('.m-ok .m-sub', m).textContent = j.published === false && cfg.okPending ? cfg.okPending : cfg.okText;
+      $('.m-ok .pill', m).focus();
+      m.querySelectorAll('.stars label').forEach(l => l.classList.remove('on'));
     });
     m.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); });
     return m;
   };
 
   const services = SERVICES.map(s => `<option>${esc(s.title)}</option>`).join('') + '<option>Not sure yet</option>';
-  const enq = make({
+  const enqCfg = {
     id: 'enq', label: 'Enquiry', title: 'Tell us about <i>your idea</i>', sub: 'Share a few details and our team will get back to you.',
     endpoint: '/api/enquiries', send: 'Send enquiry', mailSubject: 'Enquiry',
     okTitle: 'Thank you, <i>we got it</i>', okText: 'Your enquiry has reached the Visual Vibe team. We will get back to you soon.',
@@ -75,7 +81,24 @@ export function initForms(ctx) {
       <label><span class="mono">Phone (optional)</span><input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
       <label><span class="mono">Service</span><select name="service">${services}</select></label>
       <label class="wide"><span class="mono">Message</span><textarea name="message" required maxlength="2000" rows="4"></textarea></label>`
-  });
+  };
+  const enq = make(enqCfg);
+  // the inline enquiry form (section after Services): the whole form, no button to open it
+  const eqForm = $('#eqForm');
+  if (eqForm) {
+    eqForm.innerHTML = `${enqCfg.fields}
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="m-err" role="alert" hidden></p>
+      <button class="pill m-send" type="submit"><span>${enqCfg.send}</span><b class="arr">${arrow}</b></button>`;
+    wire(eqForm, $('.m-err', eqForm), $('.m-send', eqForm), enqCfg, () => {
+      eqForm.hidden = true; $('#eqOk').hidden = false;
+      setTimeout(() => { $('#eqOk').hidden = true; eqForm.hidden = false; }, 9000);
+    });
+    const info = $('#eqInfo');
+    if (info) [['Email', BRAND.email], ['Call', BRAND.phone], ['Visit', BRAND.address]].forEach(([k, v]) => {
+      const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = k; li.append(b, ' ' + v); info.append(li);
+    });
+  }
   const stars = [1, 2, 3, 4, 5].map(n => `<input type="radio" name="rating" id="st${n}" value="${n}" ${n === 5 ? 'required' : ''}><label for="st${n}" title="${n} out of 5" aria-label="${n} out of 5">★</label>`).join('');
   const fb = make({
     id: 'fb', label: 'Feedback', title: 'How did we <i>do?</i>', sub: 'Tell us about your experience with Visual Vibe.',

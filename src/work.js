@@ -33,9 +33,8 @@ export function initWork(ctx) {
   };
   setInfo(0);
   link.addEventListener('click', () => ctx.openEnquiry(SERVICES[Math.max(0, cur)].title));
-  $('#wExplore').addEventListener('click', () => ctx.openService(Math.max(0, cur)));
 
-  if (RM) { films.forEach(f => f.sc.draw(2)); return; }
+  if (RM) { films.forEach((f, i) => { f.sc.draw(2); f.el.addEventListener('click', () => ctx.openService(i)); }); return; }
 
   const P = { p: 0 };
   const place = () => {
@@ -67,12 +66,38 @@ export function initWork(ctx) {
     el.addEventListener('pointerenter', () => { if (matchMedia('(hover:hover)').matches) paused = true; });
     el.addEventListener('pointerleave', () => { paused = false; last = performance.now(); });
   });
-  let sx = null;
-  reel.addEventListener('pointerdown', e => { sx = e.clientX; });
-  reel.addEventListener('pointerup', e => {
+  // side to side: drag (mouse or finger), sideways wheel / trackpad; a plain click opens the service
+  let sx = null, sy = 0, moved = false;
+  reel.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; moved = false; reel.classList.add('drag'); });
+  reel.addEventListener('pointermove', e => { if (sx !== null && Math.abs(e.clientX - sx) > 6) moved = true; });
+  const endDrag = e => {
+    reel.classList.remove('drag');
     if (sx === null) return;
     const dx = e.clientX - sx; sx = null;
-    if (Math.abs(dx) > 45) goTo(idx + (dx < 0 ? 1 : -1), 0.9);
+    if (Math.abs(dx) > 45) { goTo(idx + (dx < 0 ? 1 : -1), 0.9); return; }
+    if (moved || e.type === 'pointercancel') return;
+    const film = e.target.closest && e.target.closest('.film');
+    const k = film ? films.findIndex(f => f.el === film) : -1;
+    if (k === idx) ctx.openService(idx);
+    else if (k >= 0) goTo(k, 0.9);
+  };
+  reel.addEventListener('pointerup', endDrag);
+  reel.addEventListener('pointercancel', endDrag);
+  let wheelAt = 0;
+  reel.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 8) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - wheelAt < 650) return;
+    wheelAt = now;
+    goTo(idx + (e.deltaX > 0 ? 1 : -1), 0.8);
+  }, { passive: false });
+  reel.tabIndex = 0;
+  reel.setAttribute('aria-label', 'Services. Use the arrow keys, drag sideways, or click a service to explore it.');
+  reel.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(idx + 1, 0.8); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(idx - 1, 0.8); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctx.openService(idx); }
   });
   const onScreen = () => { const y = scrollY, top = ctx.secTop('work'); return y > top - H() * 0.6 && y < top + H() * 1.1; };
   gsap.ticker.add(() => {

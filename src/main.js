@@ -22,6 +22,7 @@ import { initVisit } from './visit.js';
 import { initDetail } from './detail.js';
 import { initSales } from './sales.js';
 import { initForms } from './forms.js';
+import { initOurWork } from './ourwork.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -158,7 +159,7 @@ const themeFor = () => {
   let id = secs[0].id;
   secs.forEach(s => { if (y + 60 >= secTop(s.id)) id = s.id; });
   $$('.menu a, .mnav a').forEach(a => a.classList.remove('on'));
-  const map = { clients: 'clients', why: whyProgress > 0.62 && whyProgress < 0.86 ? 'about' : '', work: 'services', core: 'expertise', gallery: 'gallery', team: 'team', skills: 'toolbox', sales: 'sales', visit: 'contact', contact: 'contact' };
+  const map = { clients: 'clients', why: whyProgress > 0.62 && whyProgress < 0.86 ? 'about' : '', work: 'services', enquiry: 'enquiry', core: 'expertise', ourwork: 'ourwork', gallery: 'gallery', team: 'team', skills: 'toolbox', sales: 'sales', visit: 'contact', contact: 'contact' };
   if (map[id]) $$(`.menu a[data-go="${map[id]}"], .mnav a[data-go="${map[id]}"]`).forEach(a => a.classList.add('on'));
   moveInd();
   bar.classList.toggle('compact', y > 40);
@@ -169,7 +170,7 @@ else { bar.dataset.theme = 'light'; if (scrollY > 40) bar.classList.add('compact
 // init modules
 initForms(ctx);
 initDetail(ctx);
-const mods = [initHero, initDoor, initClients, initWork, initCore, initGallery, initTeam, initSkills, initSales, initVisit, initContact];
+const mods = [initHero, initDoor, initClients, initWork, initCore, initOurWork, initGallery, initTeam, initSkills, initSales, initVisit, initContact];
 mods.forEach(m => m(ctx));
 
 // menu jumps to the right point inside each pinned section
@@ -178,7 +179,9 @@ const targets = () => ({
   about: secTop('why') + ctx.N('why') * 0.74,
   clients: secTop('clients') + ctx.N('clients') * 0.5,
   services: secTop('work') + ctx.N('work') * 0.01,
+  enquiry: secTop('enquiry') + ctx.N('enquiry') * 0.02,
   expertise: secTop('core') + ctx.N('core') * 0.02,
+  ourwork: secTop('ourwork') + ctx.N('ourwork') * 0.02,
   gallery: secTop('gallery') + ctx.N('gallery') * 0.02,
   team: secTop('team') + ctx.N('team') * 0.5,
   toolbox: secTop('skills') + ctx.N('skills') * 0.5,
@@ -191,7 +194,7 @@ document.addEventListener('click', e => {
   if (!a) return;
   e.preventDefault();
   if (RM) {
-    const idm = { about: 'why', clients: 'clients', services: 'work', expertise: 'core', gallery: 'gallery', team: 'team', toolbox: 'skills', sales: 'sales', contact: 'contact', top: 'hero' }[a.dataset.go];
+    const idm = { about: 'why', clients: 'clients', services: 'work', enquiry: 'enquiry', expertise: 'core', ourwork: 'ourwork', gallery: 'gallery', team: 'team', toolbox: 'skills', sales: 'sales', contact: 'contact', top: 'hero' }[a.dataset.go];
     document.getElementById(idm)?.scrollIntoView();
     return;
   }
