@@ -11,7 +11,7 @@ export function initCore(ctx) {
     el.innerHTML = `
       <div class="p-left">
         <p class="mono kind">${p.kind}</p>
-        <h3 class="name">${p.name}</h3>
+        <h3 class="name${p.name.length > 20 ? ' long' : ''}">${p.name}</h3>
         <p class="hook">${p.hook}</p>
         <div class="beats">${p.groups.map(g => `<div class="beat"><p class="mono">${g[0]}</p><p>${g[1].join(' · ')}</p></div>`).join('')}</div>
         <div class="dots">${p.groups.map(() => '<i></i>').join('')}</div>

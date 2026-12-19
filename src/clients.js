@@ -2,7 +2,7 @@
 export function initClients(ctx) {
   const { gsap, ScrollTrigger, $, $$, H, RM } = ctx;
   const sec = $('#clients'), logos = $('#clLogos'), quotes = $('#clQuotes');
-  const max = innerWidth < 800 ? 3 : 6;
+  const max = innerWidth < 800 ? 2 : 6;
   let tl = null;
 
   const render = (clients, feedback) => {
@@ -11,7 +11,7 @@ export function initClients(ctx) {
     clients.forEach(c => {
       const d = document.createElement('div');
       d.className = 'cl-logo';
-      if (c.logo) { const im = new Image(); im.src = c.logo; im.alt = c.name; im.loading = 'lazy'; im.draggable = false; d.append(im); }
+      if (c.logo) { d.classList.add('has-img'); const im = new Image(); im.src = c.logo; im.alt = c.name; im.loading = 'lazy'; im.draggable = false; d.append(im); }
       else d.textContent = c.name;
       logos.append(d);
     });
