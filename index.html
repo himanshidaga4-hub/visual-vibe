@@ -26,7 +26,6 @@
     <a href="#about" data-go="about">About</a>
     <a href="#clients" data-go="clients">Trusted by</a>
     <a href="#work" data-go="services">Services</a>
-    <a href="#enquiry" data-go="enquiry">Enquiry</a>
     <a href="#core" data-go="expertise">Expertise</a>
     <a href="#ourwork" data-go="ourwork">Our work</a>
     <a href="#skills" data-go="toolbox">Toolbox</a>
@@ -138,14 +137,15 @@
     <div class="floor"></div>
     <div class="w-head">
       <p class="lab">Our services</p>
-      <p class="mono now">Drag sideways · click to explore</p>
+      <p class="mono now">Click a service to explore</p>
       <div class="w-count"><b id="wNum">01</b><span> / 07</span></div>
-      <div class="w-arrows"><button id="wPrev" type="button" aria-label="Previous service">←</button><button id="wNext" type="button" aria-label="Next service">→</button></div>
     </div>
     <div class="reel" id="reel"></div>
+    <button class="w-side l" id="wPrev" type="button" aria-label="Previous service">←</button>
+    <button class="w-side r" id="wNext" type="button" aria-label="Next service">→</button>
     <div class="w-info">
       <p class="mono kind" id="wKind"></p>
-      <h3 id="wTitle"></h3>
+      <h3 id="wTitle" role="button" tabindex="0" title="Click to explore"></h3>
       <p id="wLine"></p>
       <div class="w-acts"><button class="watch" id="wWatch" type="button">Enquire about this ↗</button></div>
     </div>
@@ -163,7 +163,7 @@
         <p class="lab">Enquiry</p>
         <h2>Tell us about <i>your idea</i></h2>
         <p class="eq-sub">Share a few details and our team will get back to you.</p>
-        <ul class="eq-info mono" id="eqInfo"></ul>
+        <ul class="eq-info" id="eqInfo"></ul>
       </div>
       <div class="eq-card" id="eqCard">
         <form class="m-form" id="eqForm" novalidate></form>
@@ -193,9 +193,9 @@
 <section id="ourwork" class="sec" data-n="120">
   <div class="rise"></div>
   <div class="stage">
-    <canvas id="owCanvas" aria-label="Our work: drag to look around, click a project to open it"></canvas>
+    <canvas id="owCanvas" aria-label="Our work: drag to spin the globe, click a project to open it"></canvas>
     <div class="ow-shade"></div>
-    <div class="ow-head"><p class="lab">Our work</p><p class="mono ow-hint">Drag to look around · click a project</p><div class="w-count"><b id="owNum">00</b><span> projects</span></div></div>
+    <div class="ow-head"><p class="lab">Our work</p><p class="mono ow-hint">Drag to spin the globe · click a project</p><div class="w-count"><b id="owNum">00</b><span> projects</span></div></div>
     <span class="ow-coord l mono" id="owL">0.000000</span><span class="ow-coord r mono" id="owR">0.000000</span>
     <div class="ow-tip mono" id="owTip" hidden></div>
     <div class="ow-ticker mono" aria-hidden="true"><div class="ow-tr" id="owTr"></div></div>

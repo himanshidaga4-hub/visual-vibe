@@ -2,13 +2,11 @@ import * as THREE from 'three';
 import { SERVICES } from './data.js';
 import { makeScreen } from './screens.js';
 
-// OUR WORK: a dome of project tiles on a dark grid, seen from the inside.
-// Drag (or move the mouse) to look around, click a tile to open the project.
+// OUR WORK: a globe of project tiles. Drag to spin it, click a tile to open the project.
 // Projects come from the admin panel (/api/work). Until some are added, the tiles show the service previews.
-const arrow = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 const DEG = Math.PI / 180;
-const R = 10;
-const TW = 512, TH = 400;
+const R = 4;                 // globe radius
+const TW = 512, TH = 400;    // tile texture size
 
 export function initOurWork(ctx) {
   const { gsap, ScrollTrigger, $, H, RM } = ctx;
@@ -17,49 +15,48 @@ export function initOurWork(ctx) {
   const mobile = innerWidth < 800;
 
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
   catch (e) { sec.classList.add('no-gl'); return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
-  renderer.setClearColor(0x060913, 1);
+  renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(mobile ? 76 : 70, 1, 0.1, 60);
-  const dome = new THREE.Group();
-  scene.add(dome);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  const globe = new THREE.Group();
+  scene.add(globe);
 
   const pos = (phi, theta, r = R) => new THREE.Vector3(-r * Math.cos(phi) * Math.sin(theta), r * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta));
 
-  /* ---- the grid on the dome ---- */
-  const CELL_A = 22.5 * DEG, CELL_E = 18 * DEG, COLS = 16;
-  const FRONT = 1.5 * Math.PI;   // azimuth that faces the camera at start
+  /* ---- the globe itself: a dark ball with a fine grid ---- */
+  const core = new THREE.Mesh(new THREE.SphereGeometry(R - 0.02, 64, 48), new THREE.MeshBasicMaterial({ color: 0x0a1226 }));
+  globe.add(core);
   {
     const pts = [];
     const seg = (a, b) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z);
-    for (let i = 0; i < COLS * 2; i++) {            // meridians (every half cell)
-      const phi = FRONT + i * (CELL_A / 2);
+    for (let i = 0; i < 24; i++) {                       // meridians every 15 degrees
       let prev = null;
-      for (let k = 0; k <= 36; k++) {
-        const th = (6 + (168 * k) / 36) * DEG, p = pos(phi, th, R - 0.02);
+      for (let k = 0; k <= 48; k++) {
+        const p = pos(i * 15 * DEG, (2 + (176 * k) / 48) * DEG, R + 0.004);
         if (prev) seg(prev, p);
         prev = p;
       }
     }
-    for (let e = -72; e <= 72; e += 9) {              // parallels
+    for (let e = -75; e <= 75; e += 15) {                // parallels every 15 degrees
       let prev = null;
-      for (let k = 0; k <= 128; k++) {
-        const p = pos((k / 128) * Math.PI * 2, (90 - e) * DEG, R - 0.02);
+      for (let k = 0; k <= 96; k++) {
+        const p = pos((k / 96) * Math.PI * 2, (90 - e) * DEG, R + 0.004);
         if (prev) seg(prev, p);
         prev = p;
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    dome.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.09 })));
+    globe.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2bace2, transparent: true, opacity: 0.22 })));
   }
 
-  /* ---- tiles ---- */
+  /* ---- project tiles on the surface ---- */
   let tiles = [], items = [], textures = [];
   const clear = () => {
-    tiles.forEach(t => { dome.remove(t); t.geometry.dispose(); t.material.dispose(); });
+    tiles.forEach(t => { globe.remove(t); t.geometry.dispose(); t.material.dispose(); });
     textures.forEach(t => t.dispose());
     tiles = []; textures = [];
   };
@@ -74,12 +71,11 @@ export function initOurWork(ctx) {
     const g = c.getContext('2d');
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = -1; tex.offset.x = 1;   // we look at the inside of the dome
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     if (it.image) {
       g.fillStyle = '#101728'; g.fillRect(0, 0, TW, TH);
       const im = new Image(); im.decoding = 'async';
-      im.onload = () => { coverDraw(g, im); tex.needsUpdate = true; draw(); };
+      im.onload = () => { coverDraw(g, im); tex.needsUpdate = true; };
       im.src = it.image;
     } else {
       const sc = makeScreen(it.kind, TW, TH, ''); sc.draw(2.4);
@@ -88,25 +84,27 @@ export function initOurWork(ctx) {
     textures.push(tex);
     return tex;
   };
+  // Five rings of tiles, brick-style, with clear space between them so the globe never feels crowded.
+  const RINGS = [{ e: -46, n: 7 }, { e: -23, n: 9 }, { e: 0, n: 10 }, { e: 23, n: 9 }, { e: 46, n: 7 }];
   const build = list => {
     clear();
     items = list;
     const texs = items.map(makeTex);
-    const TILE_A = CELL_A * 0.86, TILE_E = CELL_E * 0.86;
     let n = 0;
-    for (let r = 0; r < 4; r++) {
-      const e = (r - 1.5) * CELL_E;                       // elevation of the row centre
-      for (let i = 0; i < COLS; i++) {
-        if (i % 4 === 3) continue;                         // a gap after every group of three
-        const idx = (n++ + r * 5) % items.length;
-        const a = (i - COLS / 2 + 0.5) * CELL_A;
-        const geo = new THREE.SphereGeometry(R - 0.05, 8, 6, FRONT + a - TILE_A / 2, TILE_A, Math.PI / 2 - e - TILE_E / 2, TILE_E);
-        const mat = new THREE.MeshBasicMaterial({ map: texs[idx], side: THREE.BackSide, color: 0xaeb8cc });
+    RINGS.forEach((ring, r) => {
+      const step = 360 / ring.n, e = ring.e * DEG;
+      const wA = Math.min(step * 0.62, 21 / Math.cos(e)) * DEG;     // tile width in azimuth
+      const hE = 13.5 * DEG;                                        // tile height in elevation
+      for (let i = 0; i < ring.n; i++) {
+        const a = (i + (r % 2 ? 0.5 : 0)) * step * DEG;
+        const idx = (n++ * 3 + r) % items.length;
+        const geo = new THREE.SphereGeometry(R + 0.02, 8, 6, a - wA / 2, wA, Math.PI / 2 - e - hE / 2, hE);
+        const mat = new THREE.MeshBasicMaterial({ map: texs[idx], color: 0xc4cde0 });
         const m = new THREE.Mesh(geo, mat);
         m.userData.item = items[idx];
-        dome.add(m); tiles.push(m);
+        globe.add(m); tiles.push(m);
       }
-    }
+    });
     const real = items.some(i => i.image);
     numEl.textContent = String(real ? items.length : 0).padStart(2, '0');
     numEl.closest('.w-count').hidden = !real;
@@ -115,10 +113,9 @@ export function initOurWork(ctx) {
     for (let k = 0; k < 2; k++) { const s = document.createElement('span'); s.textContent = words + words; tr.append(s); }
     draw();
   };
-  const placeholders = SERVICES.map((s, i) => ({ kind: s.kind, title: s.title, category: 'Sample preview', description: s.line, service: i }));
 
-  /* ---- look around ---- */
-  let yaw = 0, pitch = 0, vYaw = 0, scrollYaw = 0, mx = 0, my = 0, px = 0, py = 0;
+  /* ---- spin the globe ---- */
+  let yaw = 0, pitch = 0.28, vYaw = 0, scrollYaw = 0, mx = 0, my = 0, px = 0, py = 0;
   let dragging = false, lastX = 0, lastY = 0, startX = 0, startY = 0, moved = false, hovering = false, pointerType = 'mouse';
   let hover = null;
   const ray = new THREE.Raycaster();
@@ -127,28 +124,32 @@ export function initOurWork(ctx) {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w / h < 0.8 ? 86 : mobile ? 76 : 70;
     camera.updateProjectionMatrix();
+    // keep the whole globe in view, on wide screens and on phones
+    const vf = camera.fov * DEG, hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+    const fit = Math.min(vf, hf) / 2;
+    const size = R * (w / h < 1 ? 1.12 : 1.06) / Math.sin(fit);
+    camera.position.set(0, 0, size);
+    camera.lookAt(0, 0, 0);
   };
   setSize();
   new ResizeObserver(() => { setSize(); draw(); }).observe(canvas);
 
   const draw = () => {
-    dome.rotation.y = yaw + scrollYaw + px * 0.05;
-    dome.rotation.x = pitch + py * 0.05;
+    globe.rotation.y = yaw + scrollYaw + px * 0.08;
+    globe.rotation.x = Math.max(-0.7, Math.min(0.7, pitch + py * 0.06));
     renderer.render(scene, camera);
   };
-  build(placeholders);
   const hit = e => {
     const b = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const h = ray.intersectObjects(tiles, false)[0];
-    return h ? h.object : null;
+    const h = ray.intersectObjects([core, ...tiles], false)[0];   // the ball hides tiles on the far side
+    return h && h.object !== core ? h.object : null;
   };
   const setHover = (t, e) => {
     if (t !== hover) {
-      if (hover) hover.material.color.set(0xaeb8cc);
+      if (hover) hover.material.color.set(0xc4cde0);
       hover = t;
       if (t) t.material.color.set(0xffffff);
       canvas.classList.toggle('hit', !!t);
@@ -178,9 +179,9 @@ export function initOurWork(ctx) {
       const dx = e.clientX - lastX, dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
       if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 6) moved = true;
-      const k = (camera.fov * DEG) / canvas.clientHeight;      // radians per pixel
-      yaw -= dx * k; vYaw = -dx * k;
-      if (e.pointerType === 'mouse') pitch = Math.max(-0.5, Math.min(0.5, pitch - dy * k));
+      const k = 0.0075;
+      yaw += dx * k; vYaw = dx * k;
+      if (e.pointerType === 'mouse') pitch = Math.max(-0.6, Math.min(0.6, pitch + dy * k));
       setHover(null);
     } else if (e.pointerType === 'mouse') setHover(hit(e), e);
   });
@@ -193,6 +194,9 @@ export function initOurWork(ctx) {
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('pointerenter', () => { hovering = true; });
   canvas.addEventListener('pointerleave', () => { hovering = false; mx = my = 0; if (!dragging) setHover(null); });
+
+  const placeholders = SERVICES.map((s, i) => ({ kind: s.kind, title: s.title, category: 'Sample preview', description: s.line, service: i }));
+  build(placeholders);
 
   /* ---- project window ---- */
   const m = document.createElement('div');
@@ -228,22 +232,22 @@ export function initOurWork(ctx) {
 
   /* ---- scroll + loop ---- */
   if (!RM) {
-    gsap.fromTo(canvas, { opacity: 0.25, scale: 1.12 }, { opacity: 1, scale: 1, ease: 'none', scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 1.2 + 'px', end: 'top top', scrub: true } });
+    gsap.fromTo(canvas, { opacity: 0.25, scale: 0.9 }, { opacity: 1, scale: 1, ease: 'none', scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 1.2 + 'px', end: 'top top', scrub: true } });
     gsap.fromTo('.ow-head,.ow-coord,.ow-ticker', { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 0.8 + 'px', end: 'top top', scrub: true } });
-    ScrollTrigger.create({ trigger: sec, start: 'top top', end: () => '+=' + ctx.N('ourwork'), scrub: 0.6, onUpdate: s => { scrollYaw = -s.progress * Math.PI * 0.9; } });
+    ScrollTrigger.create({ trigger: sec, start: 'top top', end: () => '+=' + ctx.N('ourwork'), scrub: 0.6, onUpdate: s => { scrollYaw = s.progress * Math.PI * 1.1; } });
     const onScreen = () => { const y = scrollY, top = ctx.secTop('ourwork'); return y > top - H() * 1.1 && y < top + ctx.N('ourwork') + H() * 1.3; };
     gsap.ticker.add((t, dt) => {
       if (!onScreen() || document.hidden) return;
       const d = Math.min(dt, 50) / 16.67;
       if (!dragging) {
         yaw += vYaw * d; vYaw *= Math.pow(0.94, d);
-        if (Math.abs(vYaw) < 0.00005) yaw += (hovering ? 0 : 0.0007) * d;   // slow drift when idle
-        pitch *= Math.pow(0.985, d);
+        if (Math.abs(vYaw) < 0.00005) yaw += (hovering ? 0.0006 : 0.0022) * d;   // the globe turns slowly by itself
+        pitch += (0.28 - pitch) * 0.02 * d;
       }
       px += ((hovering && pointerType === 'mouse' ? mx : 0) - px) * 0.06 * d;
-      py += ((hovering && pointerType === 'mouse' ? -my : 0) - py) * 0.06 * d;
-      const lon = (((-(yaw + scrollYaw)) / DEG + 540) % 360) - 180, lat = -(pitch / DEG);
-      cL.textContent = lon.toFixed(6); cR.textContent = (lat * 3 + lon * 0.5).toFixed(6);
+      py += ((hovering && pointerType === 'mouse' ? my : 0) - py) * 0.06 * d;
+      const lon = ((((yaw + scrollYaw) / DEG) % 360) + 540) % 360 - 180, lat = pitch / DEG;
+      cL.textContent = lon.toFixed(6); cR.textContent = lat.toFixed(6);
       draw();
     });
   } else {

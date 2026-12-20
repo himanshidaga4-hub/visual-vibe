@@ -95,8 +95,15 @@ export function initForms(ctx) {
       setTimeout(() => { $('#eqOk').hidden = true; eqForm.hidden = false; }, 9000);
     });
     const info = $('#eqInfo');
-    if (info) [['Email', BRAND.email], ['Call', BRAND.phone], ['Visit', BRAND.address]].forEach(([k, v]) => {
-      const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = k; li.append(b, ' ' + v); info.append(li);
+    if (info) [
+      ['Email', BRAND.email, 'mailto:' + BRAND.email],
+      ['Call', BRAND.phone, 'tel:' + BRAND.phone.replace(/[^\d+]/g, '')],
+      ['Visit', BRAND.address, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(BRAND.address)]
+    ].forEach(([k, v, href]) => {
+      const li = document.createElement('li'); const b = document.createElement('b'); b.className = 'mono'; b.textContent = k;
+      const a = document.createElement('a'); a.href = href; a.textContent = v;
+      if (href.startsWith('http')) { a.target = '_blank'; a.rel = 'noopener'; }
+      li.append(b, a); info.append(li);
     });
   }
   const stars = [1, 2, 3, 4, 5].map(n => `<input type="radio" name="rating" id="st${n}" value="${n}" ${n === 5 ? 'required' : ''}><label for="st${n}" title="${n} out of 5" aria-label="${n} out of 5">★</label>`).join('');

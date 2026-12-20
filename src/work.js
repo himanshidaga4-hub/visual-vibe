@@ -33,6 +33,9 @@ export function initWork(ctx) {
   };
   setInfo(0);
   link.addEventListener('click', () => ctx.openEnquiry(SERVICES[Math.max(0, cur)].title));
+  const exploreCur = () => ctx.openService(Math.max(0, cur));
+  title.addEventListener('click', exploreCur);
+  title.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); exploreCur(); } });
 
   if (RM) { films.forEach((f, i) => { f.sc.draw(2); f.el.addEventListener('click', () => ctx.openService(i)); }); return; }
 
@@ -61,7 +64,7 @@ export function initWork(ctx) {
   };
   $('#wNext').addEventListener('click', () => goTo(idx + 1, 0.9));
   $('#wPrev').addEventListener('click', () => goTo(idx - 1, 0.9));
-  const hold = $$('.reel, .w-info, .w-arrows', sec);
+  const hold = $$('.reel, .w-info, .w-side', sec);
   hold.forEach(el => {
     el.addEventListener('pointerenter', () => { if (matchMedia('(hover:hover)').matches) paused = true; });
     el.addEventListener('pointerleave', () => { paused = false; last = performance.now(); });
