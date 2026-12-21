@@ -8,6 +8,7 @@ export function initContact(ctx) {
     `<button type="button" data-feedback>Give feedback ↗</button>`,
     `<a href="tel:${BRAND.phone.replace(/\s/g, '')}">${BRAND.phone}</a>`,
     `<a href="mailto:${BRAND.email}">Email ↗</a>`,
+    `<a href="${BRAND.instagram}" target="_blank" rel="noopener noreferrer" aria-label="Visual Vibe on Instagram">Instagram ↗</a>`,
     `<span>${BRAND.address}</span>`
   ].join('');
   $('#mailTxt').textContent = BRAND.email;

@@ -2,7 +2,9 @@
 export const BRAND = {
   email: 'visualvibe.space@gmail.com',
   phone: '+91 95860 33313',
-  address: '123, Aagam Viviana, Vesu, Surat'
+  address: '123, Aagam Viviana, Vesu, Surat',
+  instagram: 'https://www.instagram.com/visualvibe.space/',
+  instagramHandle: '@visualvibe.space'
 };
 
 // Google Maps search used for the map on the site (edit this to move the pin)
