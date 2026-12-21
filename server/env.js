@@ -1,3 +1,4 @@
+// Tiny .env loader (no extra dependency). Real environment variables win over the file.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,4 +12,4 @@ try {
     if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
     if (!(m[1] in process.env)) process.env[m[1]] = v;
   }
-} catch (e) { }
+} catch (e) { /* no .env file, use real environment variables */ }

@@ -1,3 +1,4 @@
+// All content comes from the Visual Vibe site. Nothing here is invented.
 export const BRAND = {
   email: 'visualvibe.space@gmail.com',
   phone: '+91 95860 33313',
@@ -6,6 +7,7 @@ export const BRAND = {
   instagramHandle: '@visualvibe.space'
 };
 
+// Google Maps search used for the map on the site (edit this to move the pin)
 export const MAP_QUERY = 'Aagam Viviana, Vesu, Surat';
 
 export const FOUNDER = { name: 'Divyansh Nanavati', title: 'Founder', role: 'Full Stack Developer', photo: 'img/founder.webp' };
@@ -20,6 +22,7 @@ export const SERVICES = [  // each service: kind (preview drawing), title, line,
   { kind: 'billing', title: 'Billing Software Development', line: 'Custom billing and invoicing software that keeps your sales, stock and accounts organised.', intro: "Billing and invoicing software shaped around the way your business sells and keeps its accounts.", offers: ["Custom billing and invoicing", "Sales, stock and accounts kept organised", "Built around how you work"], tools: ["Database", "API Design", "Performance"] }
 ];
 
+// Sales dial, 0 to 100
 export const SALES = [
   { v: 0, period: 'Stage 01 · 0', title: 'The idea', place: 'Enquiry', line: 'Every project starts with a conversation about your idea.' },
   { v: 25, period: 'Stage 02 · 25', title: 'Strategy & branding', place: 'Branding', line: 'We shape the identity and the plan behind your idea.' },

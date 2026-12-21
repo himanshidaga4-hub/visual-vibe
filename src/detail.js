@@ -1,5 +1,6 @@
 import { SERVICES } from './data.js';
 
+// "Explore" panel: more detail for each service, with an enquiry button.
 const steps = [['Discuss', 'We listen to your idea and goals.'], ['Plan', 'We map out what to build and how.'], ['Create', 'Our team designs and builds it.'], ['Launch', 'We go live and stay on hand after.']];
 const arrow = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 

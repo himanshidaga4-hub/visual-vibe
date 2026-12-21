@@ -1,3 +1,4 @@
+// Admin panel for Visual Vibe. All text is inserted with textContent (never innerHTML).
 const app = document.getElementById('app');
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -254,5 +255,5 @@ function viewTeam() {
   return h('div', {}, form, list);
 }
 
-
+// start: are we already logged in?
 (async () => { try { await api('/api/admin/me'); load(); } catch (e) { showLogin(); } })();
