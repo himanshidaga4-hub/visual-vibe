@@ -1,5 +1,3 @@
-// Visual Vibe backend: serves the built site, receives enquiries and feedback,
-// and powers the admin panel at /admin. Data is stored in a JSON file (no database to install).
 import './env.js';
 import express from 'express';
 import crypto from 'node:crypto';
@@ -16,6 +14,7 @@ const ADMIN_DIR = path.join(__dirname, 'admin');
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
+fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
@@ -31,17 +30,30 @@ if (SECRET.length < 16) {
 }
 
 /* ---------- storage ---------- */
-let db = { enquiries: [], feedback: [], gallery: [], team: [], clients: [], work: [] };
+const emptyDb = () => ({ enquiries: [], feedback: [], gallery: [], team: [], clients: [], work: [] });
+let db = emptyDb();
 const AUTO_PUBLISH = process.env.AUTO_PUBLISH_FEEDBACK === '1';
-try { db = { ...db, ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) }; } catch (e) { /* first run */ }
+try {
+  if (!fs.existsSync(DB_FILE)) fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  const stored = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+  db = { ...emptyDb(), ...stored };
+  for (const key of Object.keys(emptyDb())) {
+    if (!Array.isArray(db[key])) db[key] = [];
+  }
+} catch (e) {
+  console.error(`Database could not be loaded from ${DB_FILE}: ${e.message}`);
+  db = emptyDb();
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+}
 let writing = Promise.resolve();
 const save = () => {
-  writing = writing.then(async () => {
+  const operation = writing.catch(() => {}).then(async () => {
     const tmp = DB_FILE + '.tmp';
     await fsp.writeFile(tmp, JSON.stringify(db, null, 2));
     await fsp.rename(tmp, DB_FILE);
-  }).catch(e => console.error('save failed', e));
-  return writing;
+  });
+  writing = operation;
+  return operation;
 };
 
 /* ---------- helpers ---------- */
@@ -98,6 +110,16 @@ app.use((req, res, next) => {
   next();
 });
 const small = express.json({ limit: '20kb' });
+
+/* database health */
+app.get('/api/health', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  let readable = false;
+  try {
+    readable = fs.statSync(DB_FILE).isFile();
+  } catch (e) {}
+  res.status(readable ? 200 : 503).json({ ok: readable, database: 'json', file: readable ? '/server/data/db.json' : null });
+});
 
 /* public: forms */
 app.post('/api/enquiries', limit('form', 10, 3600e3), small, async (req, res) => {
