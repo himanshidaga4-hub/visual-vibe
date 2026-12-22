@@ -1,3 +1,7 @@
+// Visual Vibe backend: serves the built site, receives enquiries and feedback,
+// and powers the admin panel at /admin.
+// Storage: local JSON file + uploads folder by default; on Vercel (or whenever the
+// environment variables below are set) it uses Upstash Redis for data and Vercel Blob for images.
 import './env.js';
 import express from 'express';
 import crypto from 'node:crypto';
@@ -14,46 +18,71 @@ const ADMIN_DIR = path.join(__dirname, 'admin');
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const ON_VERCEL = !!process.env.VERCEL;
+const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').replace(/\/$/, '');
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+const CLOUD_DB = !!(REDIS_URL && REDIS_TOKEN);
+const CLOUD_FILES = !!process.env.BLOB_READ_WRITE_TOKEN;
+if (!CLOUD_FILES) { try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { /* read-only disk */ } }
 
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-if (ADMIN_PASSWORD.length < 8) {
-  console.error('\nADMIN_PASSWORD is missing or shorter than 8 characters.\nCopy .env.example to .env and set ADMIN_PASSWORD, then start again.\n');
-  process.exit(1);
+const PASSWORD_OK = ADMIN_PASSWORD.length >= 8;
+if (!PASSWORD_OK) {
+  console.error('\nADMIN_PASSWORD is missing or shorter than 8 characters.\nCopy .env.example to .env and set ADMIN_PASSWORD (or add it in Vercel > Settings > Environment Variables).\n');
+  if (!ON_VERCEL) process.exit(1);
 }
+if (ON_VERCEL && !CLOUD_DB) console.error('\nNo database connected: add Upstash Redis in Vercel > Storage, or data will not be saved.\n');
 let SECRET = process.env.SESSION_SECRET || '';
-if (SECRET.length < 16) {
+if (SECRET.length < 16 && ADMIN_PASSWORD) SECRET = crypto.createHash('sha256').update('vv-session:' + ADMIN_PASSWORD).digest('hex'); // stable across serverless instances
+else if (SECRET.length < 16) {
   SECRET = crypto.randomBytes(32).toString('hex');
   console.warn('SESSION_SECRET not set: using a random one (admin will be logged out on every restart).');
 }
 
 /* ---------- storage ---------- */
-const emptyDb = () => ({ enquiries: [], feedback: [], gallery: [], team: [], clients: [], work: [] });
-let db = emptyDb();
+const EMPTY = () => ({ enquiries: [], feedback: [], gallery: [], team: [], clients: [], work: [] });
+let db = EMPTY();
 const AUTO_PUBLISH = process.env.AUTO_PUBLISH_FEEDBACK === '1';
-try {
-  if (!fs.existsSync(DB_FILE)) fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
-  const stored = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-  db = { ...emptyDb(), ...stored };
-  for (const key of Object.keys(emptyDb())) {
-    if (!Array.isArray(db[key])) db[key] = [];
+const DB_KEY = process.env.DB_KEY || 'visualvibe:db';
+const redis = async cmd => {
+  const r = await fetch(REDIS_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + REDIS_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error('Redis: ' + (j.error || r.status));
+  return j.result;
+};
+// File mode loads once at start; cloud mode reloads before every request (serverless instances share nothing).
+const load = async () => {
+  if (CLOUD_DB) {
+    const raw = await redis(['GET', DB_KEY]);
+    db = { ...EMPTY(), ...(raw ? JSON.parse(raw) : {}) };
   }
-} catch (e) {
-  console.error(`Database could not be loaded from ${DB_FILE}: ${e.message}`);
-  db = emptyDb();
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
-}
+};
+if (!CLOUD_DB) { try { db = { ...EMPTY(), ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) }; } catch (e) { /* first run */ } }
 let writing = Promise.resolve();
 const save = () => {
-  const operation = writing.catch(() => {}).then(async () => {
+  if (CLOUD_DB) return redis(['SET', DB_KEY, JSON.stringify(db)]);
+  writing = writing.then(async () => {
     const tmp = DB_FILE + '.tmp';
     await fsp.writeFile(tmp, JSON.stringify(db, null, 2));
     await fsp.rename(tmp, DB_FILE);
-  });
-  writing = operation;
-  return operation;
+  }).catch(e => console.error('save failed', e));
+  return writing;
+};
+// Images: Vercel Blob (full https URL kept in `file`) or the local uploads folder (bare file name).
+const fileUrl = f => !f ? '' : /^https?:\/\//.test(f) ? f : '/uploads/' + f;
+const putFile = async (name, buf, ext) => {
+  if (!CLOUD_FILES) { await fsp.writeFile(path.join(UPLOAD_DIR, name), buf); return name; }
+  const { put } = await import('@vercel/blob');
+  const r = await put('visualvibe/' + name, buf, { access: 'public', addRandomSuffix: false, contentType: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg' });
+  return r.url;
+};
+const dropFile = async f => {
+  if (!f) return;
+  try {
+    if (/^https?:\/\//.test(f)) { if (CLOUD_FILES) { const { del } = await import('@vercel/blob'); await del(f); } }
+    else await fsp.unlink(path.join(UPLOAD_DIR, path.basename(f)));
+  } catch (e) { /* already gone */ }
 };
 
 /* ---------- helpers ---------- */
@@ -109,16 +138,21 @@ app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' });
   next();
 });
+if (CLOUD_DB) app.use('/api', async (req, res, next) => {
+  try { await load(); next(); } catch (e) { console.error(e); res.status(503).json({ ok: false, error: 'Database is not reachable right now.' }); }
+});
 const small = express.json({ limit: '20kb' });
 
-/* database health */
-app.get('/api/health', (req, res) => {
+/* database health: open /api/health to see which database is in use and whether it works */
+app.get('/api/health', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  let readable = false;
   try {
-    readable = fs.statSync(DB_FILE).isFile();
-  } catch (e) {}
-  res.status(readable ? 200 : 503).json({ ok: readable, database: 'json', file: readable ? '/server/data/db.json' : null });
+    if (CLOUD_DB) await redis(['GET', DB_KEY]);
+    else fs.accessSync(DATA_DIR, fs.constants.W_OK);
+    res.json({ ok: true, database: CLOUD_DB ? 'upstash-redis' : 'local-json-file', images: CLOUD_FILES ? 'vercel-blob' : 'local-folder', onVercel: ON_VERCEL });
+  } catch (e) {
+    res.status(503).json({ ok: false, database: CLOUD_DB ? 'upstash-redis' : 'local-json-file', error: 'Database is not reachable.' });
+  }
 });
 
 /* public: forms */
@@ -156,15 +190,15 @@ app.get('/api/feedback', (req, res) => {
 /* public: client logos / names */
 app.get('/api/clients', (req, res) => {
   res.set('Cache-Control', 'no-cache');
-  res.json(db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? '/uploads/' + c.file : '' })));
+  res.json(db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? fileUrl(c.file) : '' })));
 });
 
 /* public: gallery */
 app.get('/api/gallery', (req, res) => {
   res.set('Cache-Control', 'no-cache');
-  res.json(db.gallery.map(g => ({ id: g.id, url: '/uploads/' + g.file, title: g.title, caption: g.caption, createdAt: g.createdAt })));
+  res.json(db.gallery.map(g => ({ id: g.id, url: fileUrl(g.file), title: g.title, caption: g.caption, createdAt: g.createdAt })));
 });
-app.use('/uploads', express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', maxAge: '7d' }));
+if (!CLOUD_FILES) app.use('/uploads', express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', maxAge: '7d' }));
 
 /* admin: auth */
 const secureCookie = req => (req.secure || process.env.COOKIE_SECURE === '1' ? '; Secure' : '');
@@ -172,6 +206,7 @@ const failedLogins = (req) => recent('login:' + req.ip, 15 * 60e3);
 app.post('/api/admin/login', small, (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (failedLogins(req).length >= 5) return res.status(429).json({ ok: false, error: 'Too many failed attempts. Try again in 15 minutes.' });
+  if (!PASSWORD_OK) return res.status(500).json({ ok: false, error: 'Admin password is not set on the server (ADMIN_PASSWORD).' });
   const b = req.body || {};
   const okU = eq(b.username || '', ADMIN_USER), okP = eq(b.password || '', ADMIN_PASSWORD);
   if (!(okU && okP)) { failedLogins(req).push(Date.now()); return res.status(401).json({ ok: false, error: 'Wrong username or password.' }); }
@@ -197,8 +232,8 @@ app.get('/api/admin/data', admin, (req, res) => {
   const avg = feedback.length ? feedback.reduce((a, f) => a + f.rating, 0) / feedback.length : 0;
   res.json({
     ok: true, enquiries, feedback,
-    gallery: db.gallery.map(g => ({ id: g.id, url: '/uploads/' + g.file, title: g.title, caption: g.caption, createdAt: g.createdAt })),
-    clients: db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? '/uploads/' + c.file : '' })),
+    gallery: db.gallery.map(g => ({ id: g.id, url: fileUrl(g.file), title: g.title, caption: g.caption, createdAt: g.createdAt })),
+    clients: db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? fileUrl(c.file) : '' })),
     team: db.team.map(publicTeam),
     work: db.work.map(publicWork),
     stats: { enquiries: enquiries.length, newEnquiries: enquiries.filter(e => e.status === 'new').length, feedback: feedback.length, rating: Math.round(avg * 10) / 10, gallery: db.gallery.length, work: db.work.length }
@@ -239,7 +274,7 @@ app.delete('/api/admin/clients/:id', admin, async (req, res) => {
   if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
   const [c] = db.clients.splice(i, 1);
   await save();
-  if (c.file) fsp.unlink(path.join(UPLOAD_DIR, path.basename(c.file))).catch(() => {});
+  await dropFile(c.file);
   res.json({ ok: true });
 });
 
@@ -274,10 +309,9 @@ const storeImage = async (data, only) => {
   if (!ext) return { error: 'Only PNG, JPG or WebP images are allowed.' };
   if (only && ext !== only) return { error: 'Please upload a ' + only.toUpperCase() + ' image.' };
   const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
-  await fsp.writeFile(path.join(UPLOAD_DIR, file), buf);
-  return { file };
+  return { file: await putFile(file, buf, ext) };
 };
-const publicTeam = t => ({ id: t.id, name: t.name, role: t.role, level: t.level, photo: t.file ? '/uploads/' + t.file : null });
+const publicTeam = t => ({ id: t.id, name: t.name, role: t.role, level: t.level, photo: t.file ? fileUrl(t.file) : null });
 app.get('/api/team', (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.json(db.team.map(publicTeam));
@@ -298,20 +332,16 @@ app.delete('/api/admin/team/:id', admin, async (req, res) => {
   if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
   const [t] = db.team.splice(i, 1);
   await save();
-  if (t.file) fsp.unlink(path.join(UPLOAD_DIR, path.basename(t.file))).catch(() => {});
+  await dropFile(t.file);
   res.json({ ok: true });
 });
 
 app.post('/api/admin/gallery', admin, express.json({ limit: '8mb' }), async (req, res) => {
   const b = req.body || {};
   if (db.gallery.length >= 60) return res.status(400).json({ ok: false, error: 'Gallery is full (60 photos). Delete one first.' });
-  if (typeof b.data !== 'string') return res.status(400).json({ ok: false, error: 'No image received.' });
-  const buf = Buffer.from(b.data.replace(/^data:image\/[a-z+.-]+;base64,/i, ''), 'base64');
-  if (!buf.length || buf.length > 5 * 1024 * 1024) return res.status(400).json({ ok: false, error: 'Image must be under 5 MB.' });
-  const ext = sniff(buf);
-  if (!ext) return res.status(400).json({ ok: false, error: 'Only PNG, JPG or WebP images are allowed.' });
-  const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
-  await fsp.writeFile(path.join(UPLOAD_DIR, file), buf);
+  const r = await storeImage(b.data);
+  if (r.error) return res.status(400).json({ ok: false, error: r.error });
+  const file = r.file;
   const g = { id: crypto.randomUUID(), file, title: clean(b.title, 80), caption: clean(b.caption, 200), createdAt: new Date().toISOString() };
   db.gallery.push(g); await save();
   res.json({ ok: true, id: g.id });
@@ -321,12 +351,12 @@ app.delete('/api/admin/gallery/:id', admin, async (req, res) => {
   if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
   const [g] = db.gallery.splice(i, 1);
   await save();
-  fsp.unlink(path.join(UPLOAD_DIR, path.basename(g.file))).catch(() => {});
+  await dropFile(g.file);
   res.json({ ok: true });
 });
 
 /* Our work: projects shown on the dome (managed in the admin panel) */
-const publicWork = w => ({ id: w.id, title: w.title, category: w.category, description: w.description, link: w.link, image: '/uploads/' + w.file, createdAt: w.createdAt });
+const publicWork = w => ({ id: w.id, title: w.title, category: w.category, description: w.description, link: w.link, image: fileUrl(w.file), createdAt: w.createdAt });
 app.get('/api/work', (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.json(db.work.map(publicWork));
@@ -348,7 +378,7 @@ app.delete('/api/admin/work/:id', admin, async (req, res) => {
   if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
   const [w] = db.work.splice(i, 1);
   await save();
-  fsp.unlink(path.join(UPLOAD_DIR, path.basename(w.file))).catch(() => {});
+  await dropFile(w.file);
   res.json({ ok: true });
 });
 
@@ -357,7 +387,7 @@ const adminHeaders = (req, res, next) => {
   res.set({
     'X-Robots-Tag': 'noindex, nofollow, noarchive',
     'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://*.public.blob.vercel-storage.com; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'X-Frame-Options': 'DENY'
   });
   next();
@@ -383,6 +413,9 @@ app.use((err, req, res, next) => {
   res.status(500).json({ ok: false, error: 'Something went wrong.' });
 });
 
-const PORT = +process.env.PORT || 3210;
-const HOST = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
-app.listen(PORT, HOST, () => console.log(`Visual Vibe running at http://localhost:${PORT}   (admin: http://localhost:${PORT}/admin)`));
+if (!ON_VERCEL) {
+  const PORT = +process.env.PORT || 3210;
+  const HOST = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
+  app.listen(PORT, HOST, () => console.log(`Visual Vibe running at http://localhost:${PORT}   (admin: http://localhost:${PORT}/admin)` + (CLOUD_DB ? '   [cloud database]' : '')));
+}
+export default app;

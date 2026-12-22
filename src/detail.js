@@ -2,6 +2,8 @@ import { SERVICES } from './data.js';
 
 // "Explore" panel: more detail for each service, with an enquiry button.
 const steps = [['Discuss', 'We listen to your idea and goals.'], ['Plan', 'We map out what to build and how.'], ['Create', 'Our team designs and builds it.'], ['Launch', 'We go live and stay on hand after.']];
+// Digital & performance marketing show the full 9-step campaign flow (titles only).
+const marketingSteps = ['Client Onboarding', 'Business & Market Research', 'Marketing Strategy', 'Content Planning', 'Creative Production', 'Client Approval', 'Campaign Execution', 'Performance Monitoring', 'Reporting & Optimization'];
 const arrow = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 
 export function initDetail(ctx) {
@@ -16,10 +18,9 @@ export function initDetail(ctx) {
       <p class="m-sub" id="dtIntro"></p>
       <div class="dt-grid">
         <div><h3 class="mono">What you get</h3><ul class="dt-list" id="dtOffers"></ul></div>
-        <div id="dtToolsBox"><h3 class="mono">Tools we use</h3><div class="dt-tools" id="dtTools"></div></div>
       </div>
       <h3 class="mono">How we work</h3>
-      <ol class="dt-steps">${steps.map((s, i) => `<li><em>0${i + 1}</em><b>${s[0]}</b><span>${s[1]}</span></li>`).join('')}</ol>
+      <ol class="dt-steps" id="dtSteps"></ol>
       <button class="pill" type="button" id="dtGo"><span>Enquire about this</span><b class="arr">${arrow}</b></button>
     </div>`;
   document.body.append(m);
@@ -38,9 +39,12 @@ export function initDetail(ctx) {
     $('#dtT').textContent = s.title;
     $('#dtIntro').textContent = s.intro || s.line;
     $('#dtOffers').replaceChildren(...(s.offers || [s.line]).map(t => Object.assign(document.createElement('li'), { textContent: t })));
-    const tools = s.tools || [];
-    $('#dtToolsBox').hidden = !tools.length;
-    $('#dtTools').replaceChildren(...tools.map(t => Object.assign(document.createElement('span'), { textContent: t })));
+    const mk = ['digital', 'perf'].includes(s.kind);
+    const box = $('#dtSteps');
+    box.classList.toggle('titles', mk);
+    box.innerHTML = mk
+      ? marketingSteps.map((t, j) => `<li><em>${String(j + 1).padStart(2, '0')}</em><b>${t}</b></li>`).join('')
+      : steps.map((t, j) => `<li><em>0${j + 1}</em><b>${t[0]}</b><span>${t[1]}</span></li>`).join('');
     ctx.modal.open(m);
     m.querySelector('.m-card').scrollTop = 0;
   };

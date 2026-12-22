@@ -39,3 +39,18 @@ All text lives in `src/data.js` (services, expertise, sales stages) and `index.h
 - **Brands who trust us**: add brands in the admin panel under **Brands**. Upload the logo as a **PNG** (transparent background looks best); it shows inside a rounded square tile.
 - **Enquiry** (after Services): a full enquiry form on the page itself. Enquiries land in the admin panel.
 - **Gallery**: 7-column mosaic; add photos in the admin panel under **Gallery**.
+
+
+## Go live on Vercel (with database)
+
+The site works in two modes. On your laptop it saves to a local file. On Vercel it saves to a hosted
+database (Upstash Redis) and photos go to Vercel Blob, because Vercel has no permanent disk.
+
+1. Push this folder to GitHub and in Vercel click **Add New > Project** and import the repo (framework: Other; `vercel.json` handles the rest).
+2. In the project open **Storage** and connect two stores:
+   - **Upstash Redis** (Marketplace, free plan). It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+   - **Blob** (free plan). It adds `BLOB_READ_WRITE_TOKEN`.
+3. In **Settings > Environment Variables** add `ADMIN_PASSWORD` (at least 8 characters) and optionally `ADMIN_USER`, `SESSION_SECRET` (long random text) and `AUTO_PUBLISH_FEEDBACK=1`.
+4. **Redeploy**. The site is at your Vercel link and the admin panel at `<link>/admin`.
+
+Notes: login attempt limits are per server instance on Vercel; one upload must stay under about 4 MB (the admin panel shrinks photos automatically).
