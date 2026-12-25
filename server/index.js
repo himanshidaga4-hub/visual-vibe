@@ -42,7 +42,7 @@ else if (SECRET.length < 16) {
 }
 
 /* ---------- storage ---------- */
-const EMPTY = () => ({ enquiries: [], feedback: [], gallery: [], team: [], clients: [], work: [] });
+const EMPTY = () => ({ enquiries: [], feedback: [], gallery: [], team: [], clients: [], work: [], certificates: [] });
 let db = EMPTY();
 const AUTO_PUBLISH = process.env.AUTO_PUBLISH_FEEDBACK === '1';
 const DB_KEY = process.env.DB_KEY || 'visualvibe:db';
@@ -239,7 +239,8 @@ app.get('/api/admin/data', admin, (req, res) => {
     clients: db.clients.map(c => ({ id: c.id, name: c.name, logo: c.file ? fileUrl(c.file) : '' })),
     team: db.team.map(publicTeam),
     work: db.work.map(publicWork),
-    stats: { enquiries: enquiries.length, newEnquiries: enquiries.filter(e => e.status === 'new').length, feedback: feedback.length, rating: Math.round(avg * 10) / 10, gallery: db.gallery.length, work: db.work.length }
+    certificates: db.certificates.map(publicCertificate),
+    stats: { enquiries: enquiries.length, newEnquiries: enquiries.filter(e => e.status === 'new').length, feedback: feedback.length, rating: Math.round(avg * 10) / 10, gallery: db.gallery.length, work: db.work.length, certificates: db.certificates.length }
   });
 });
 app.patch('/api/admin/enquiries/:id', admin, small, async (req, res) => {
@@ -382,6 +383,54 @@ app.delete('/api/admin/work/:id', admin, async (req, res) => {
   const [w] = db.work.splice(i, 1);
   await save();
   await dropFile(w.file);
+  res.json({ ok: true });
+});
+
+/* Certificates: credentials & achievements shown after Contact and before Footer */
+const publicCertificate = c => ({
+  id: c.id,
+  title: c.title,
+  issuer: c.issuer,
+  date: c.date,
+  credentialId: c.credentialId,
+  description: c.description,
+  link: c.link,
+  image: c.file ? fileUrl(c.file) : '',
+  createdAt: c.createdAt
+});
+app.get('/api/certificates', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json(db.certificates.map(publicCertificate));
+});
+app.post('/api/admin/certificates', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const b = req.body || {};
+  const title = clean(b.title, 100);
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the certificate title.' });
+  if (db.certificates.length >= 60) return res.status(400).json({ ok: false, error: 'Certificates list is full (60). Delete one first.' });
+  let link = clean(b.link, 300);
+  if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The verification link must start with http:// or https://' });
+  const r = await storeImage(b.data);
+  if (r.error) return res.status(400).json({ ok: false, error: r.error });
+  db.certificates.push({
+    id: crypto.randomUUID(),
+    title,
+    issuer: clean(b.issuer, 100),
+    date: clean(b.date, 40),
+    credentialId: clean(b.credentialId, 80),
+    description: clean(b.description, 500, true),
+    link,
+    file: r.file,
+    createdAt: new Date().toISOString()
+  });
+  await save();
+  res.json({ ok: true });
+});
+app.delete('/api/admin/certificates/:id', admin, async (req, res) => {
+  const i = db.certificates.findIndex(x => x.id === req.params.id);
+  if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const [c] = db.certificates.splice(i, 1);
+  await save();
+  await dropFile(c.file);
   res.json({ ok: true });
 });
 

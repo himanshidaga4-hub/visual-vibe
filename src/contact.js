@@ -36,5 +36,4 @@ export function initContact(ctx) {
     opacity: 1, y: 0, stagger: 0.08, ease: 'power2.out',
     scrollTrigger: { trigger: '#contact', start: () => 'top ' + H() * 0.95 + 'px', end: () => 'top ' + H() * 0.15 + 'px', scrub: true }
   });
-  gsap.fromTo('.foot', { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: { trigger: '#contact', start: () => 'top ' + H() * 0.4 + 'px', end: 'top top', scrub: true } });
 }

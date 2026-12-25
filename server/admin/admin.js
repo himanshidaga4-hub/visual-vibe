@@ -41,7 +41,7 @@ function showLogin(msg) {
     }
   },
     h('h1', {}, 'Visual Vibe ', h('i', {}, 'Admin')),
-    h('p', { class: 'mono' }, 'Enquiries, feedback, our work and gallery'),
+    h('p', { class: 'mono' }, 'Enquiries, feedback, our work, gallery and certificates'),
     h('label', {}, h('span', { class: 'mono' }, 'Username'), u),
     h('label', {}, h('span', { class: 'mono' }, 'Password'), p),
     err, btn);
@@ -62,6 +62,7 @@ const TAB_META = {
   feedback: 'Feedback',
   work: 'Our work',
   gallery: 'Gallery',
+  certificates: 'Certificates',
   team: 'Team',
   clients: 'Brands'
 };
@@ -73,6 +74,7 @@ function render() {
     feedback: s.feedback,
     work: s.work,
     gallery: s.gallery,
+    certificates: s.certificates || 0,
     team: (state.team || []).length,
     clients: (state.clients || []).length
   };
@@ -96,6 +98,7 @@ function render() {
         mkNav('feedback', 'Feedback'),
         mkNav('work', 'Our work'),
         mkNav('gallery', 'Gallery'),
+        mkNav('certificates', 'Certificates'),
         mkNav('team', 'Team'),
         mkNav('clients', 'Brands'))),
     h('div', { class: 'side-foot' },
@@ -118,9 +121,10 @@ function render() {
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'All enquiries'), h('b', {}, s.enquiries)),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Feedback · avg rating'), h('b', {}, s.feedback ? `${s.feedback} · ${s.rating}★` : '0')),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Gallery photos'), h('b', {}, s.gallery)),
-    h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Our work projects'), h('b', {}, s.work)));
+    h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Our work projects'), h('b', {}, s.work)),
+    h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Certificates'), h('b', {}, s.certificates || 0)));
 
-  const body = tab === 'enquiries' ? viewEnquiries() : tab === 'feedback' ? viewFeedback() : tab === 'team' ? viewTeam() : tab === 'clients' ? viewClients() : tab === 'work' ? viewWork() : viewGallery();
+  const body = tab === 'enquiries' ? viewEnquiries() : tab === 'feedback' ? viewFeedback() : tab === 'team' ? viewTeam() : tab === 'clients' ? viewClients() : tab === 'work' ? viewWork() : tab === 'certificates' ? viewCertificates() : viewGallery();
   app.replaceChildren(h('div', { class: 'shell' }, sidebar, backdrop, h('main', { class: 'main' }, top, h('div', { class: 'content' }, stats, body))));
 }
 
@@ -268,6 +272,60 @@ function viewClients() {
         h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('brand', '/api/admin/clients/' + c.id) }, 'Remove')))))
     : h('p', { class: 'empty' }, 'No brands added yet.');
   return h('div', {}, form, list);
+}
+
+function viewCertificates() {
+  const title = h('input', { maxlength: 100, required: true, placeholder: 'e.g. Google Cloud Partner Certification' });
+  const issuer = h('input', { maxlength: 100, placeholder: 'e.g. Google Cloud, Meta, ISO' });
+  const date = h('input', { maxlength: 40, placeholder: 'e.g. Dec 2025' });
+  const credentialId = h('input', { maxlength: 80, placeholder: 'e.g. VV-2025-001 (optional)' });
+  const desc = h('textarea', { maxlength: 500, rows: 3, placeholder: 'Short description about this certificate (optional)' });
+  const link = h('input', { type: 'url', maxlength: 300, placeholder: 'https://... (optional verification URL)' });
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', required: true });
+  const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Add certificate');
+  const form = h('form', {
+    class: 'up',
+    onsubmit: async e => {
+      e.preventDefault();
+      if (!file.files[0]) return;
+      btn.disabled = true; btn.textContent = 'Uploading…';
+      try {
+        const data = await prepare(file.files[0], 1800);
+        await api('/api/admin/certificates', {
+          method: 'POST',
+          body: {
+            title: title.value,
+            issuer: issuer.value,
+            date: date.value,
+            credentialId: credentialId.value,
+            description: desc.value,
+            link: link.value,
+            data
+          }
+        });
+        toast('Certificate added to website'); load();
+      } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add certificate'; }
+    }
+  },
+    h('p', { class: 'wide mono' }, 'Certificates uploaded here appear on the website after Contact and before the Footer. Visitors can click any certificate to view it full-size.'),
+    h('label', {}, h('span', { class: 'mono' }, 'Certificate title'), title),
+    h('label', {}, h('span', { class: 'mono' }, 'Issued by'), issuer),
+    h('label', {}, h('span', { class: 'mono' }, 'Date / Year'), date),
+    h('label', {}, h('span', { class: 'mono' }, 'Credential ID'), credentialId),
+    h('label', { class: 'wide' }, h('span', { class: 'mono' }, 'Description (optional)'), desc),
+    h('label', {}, h('span', { class: 'mono' }, 'Verification link (optional)'), link),
+    h('label', {}, h('span', { class: 'mono' }, 'Certificate image (PNG, JPG or WebP)'), file),
+    h('div', { class: 'wide' }, btn));
+  const list = state.certificates || [];
+  const grid = list.length
+    ? h('div', { class: 'grid' }, list.map(c => h('figure', { class: 'ph' },
+      h('img', { src: c.image, alt: c.title, loading: 'lazy' }),
+      h('div', {},
+        h('b', {}, c.title),
+        h('small', {}, [c.issuer, c.date, c.credentialId ? 'ID: ' + c.credentialId : '', c.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('certificate', '/api/admin/certificates/' + c.id) }, 'Delete')))))
+    : h('p', { class: 'empty' }, 'No certificates added yet. Upload your first certificate above.');
+  return h('div', {}, form, grid);
 }
 
 function viewTeam() {

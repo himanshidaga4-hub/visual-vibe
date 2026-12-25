@@ -41,7 +41,7 @@ input,select,textarea{width:100%;background:rgba(255,255,255,.05);border:1px sol
 select option{background:var(--panel)}
 input:focus,select:focus,textarea:focus{border-color:var(--b)}
 .err{color:var(--bl);border-left:2px solid var(--b);padding-left:10px;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:26px}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:26px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .stat b{display:block;font:600 30px/1.1 var(--sans);margin-top:6px}
 .stat b.hl{color:var(--b)}

@@ -23,6 +23,7 @@ import { initDetail } from './detail.js';
 import { initSales } from './sales.js';
 import { initForms } from './forms.js';
 import { initOurWork } from './ourwork.js';
+import { initCertificates } from './certificates.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -159,7 +160,7 @@ const themeFor = () => {
   let id = secs[0].id;
   secs.forEach(s => { if (y + 60 >= secTop(s.id)) id = s.id; });
   $$('.menu a, .mnav a').forEach(a => a.classList.remove('on'));
-  const map = { clients: 'clients', why: whyProgress > 0.62 && whyProgress < 0.86 ? 'about' : '', work: 'services', enquiry: 'enquiry', core: 'expertise', ourwork: 'ourwork', gallery: 'gallery', team: 'team', skills: 'toolbox', sales: 'sales', visit: 'contact', contact: 'contact' };
+  const map = { clients: 'clients', why: whyProgress > 0.62 && whyProgress < 0.86 ? 'about' : '', work: 'services', enquiry: 'enquiry', core: 'expertise', ourwork: 'ourwork', gallery: 'gallery', team: 'team', skills: 'toolbox', sales: 'sales', visit: 'contact', contact: 'contact', certificates: 'certificates' };
   if (map[id]) $$(`.menu a[data-go="${map[id]}"], .mnav a[data-go="${map[id]}"]`).forEach(a => a.classList.add('on'));
   moveInd();
   bar.classList.toggle('compact', y > 40);
@@ -170,7 +171,7 @@ else { bar.dataset.theme = 'light'; if (scrollY > 40) bar.classList.add('compact
 // init modules
 initForms(ctx);
 initDetail(ctx);
-const mods = [initHero, initDoor, initClients, initWork, initCore, initOurWork, initGallery, initTeam, initSkills, initSales, initVisit, initContact];
+const mods = [initHero, initDoor, initClients, initWork, initCore, initOurWork, initGallery, initTeam, initSkills, initSales, initVisit, initContact, initCertificates];
 mods.forEach(m => m(ctx));
 
 // menu jumps to the right point inside each pinned section
@@ -186,7 +187,8 @@ const targets = () => ({
   team: secTop('team') + ctx.N('team') * 0.5,
   toolbox: secTop('skills') + ctx.N('skills') * 0.5,
   sales: secTop('sales') + ctx.N('sales') * 0.02,
-  contact: secTop('contact')
+  contact: secTop('contact'),
+  certificates: secTop('certificates')
 });
 ctx.targets = targets;
 document.addEventListener('click', e => {
@@ -194,7 +196,7 @@ document.addEventListener('click', e => {
   if (!a) return;
   e.preventDefault();
   if (RM) {
-    const idm = { about: 'why', clients: 'clients', services: 'work', enquiry: 'enquiry', expertise: 'core', ourwork: 'ourwork', gallery: 'gallery', team: 'team', toolbox: 'skills', sales: 'sales', contact: 'contact', top: 'hero' }[a.dataset.go];
+    const idm = { about: 'why', clients: 'clients', services: 'work', enquiry: 'enquiry', expertise: 'core', ourwork: 'ourwork', gallery: 'gallery', team: 'team', toolbox: 'skills', sales: 'sales', contact: 'contact', certificates: 'certificates', top: 'hero' }[a.dataset.go];
     document.getElementById(idm)?.scrollIntoView();
     return;
   }
