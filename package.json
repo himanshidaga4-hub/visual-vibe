@@ -7,7 +7,8 @@
     "dev": "concurrently -k -n api,web -c cyan,magenta \"node server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "node server/index.js",
-    "preview": "node server/index.js"
+    "preview": "node server/index.js",
+    "migrate:redis": "node server/migrate-to-redis.js"
   },
   "keywords": [],
   "author": "",

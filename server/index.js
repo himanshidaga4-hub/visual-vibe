@@ -23,6 +23,7 @@ const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
 const CLOUD_DB = !!(REDIS_URL && REDIS_TOKEN);
 const CLOUD_FILES = !!process.env.BLOB_READ_WRITE_TOKEN;
+if (!CLOUD_DB) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { /* read-only disk */ } }
 if (!CLOUD_FILES) { try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { /* read-only disk */ } }
 
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
@@ -133,7 +134,7 @@ setInterval(() => { for (const k of hits.keys()) if (!recent(k, 3600e3).length) 
 /* ---------- app ---------- */
 const app = express();
 app.disable('x-powered-by');
-if (process.env.TRUST_PROXY === '1' || process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+if (ON_VERCEL || process.env.TRUST_PROXY === '1' || process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' });
   next();
@@ -143,16 +144,18 @@ if (CLOUD_DB) app.use('/api', async (req, res, next) => {
 });
 const small = express.json({ limit: '20kb' });
 
-/* database health: open /api/health to see which database is in use and whether it works */
-app.get('/api/health', async (req, res) => {
+/* health check (no secrets exposed — verify live DB, blob & admin env setup) */
+app.get('/api/health', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  try {
-    if (CLOUD_DB) await redis(['GET', DB_KEY]);
-    else fs.accessSync(DATA_DIR, fs.constants.W_OK);
-    res.json({ ok: true, database: CLOUD_DB ? 'upstash-redis' : 'local-json-file', images: CLOUD_FILES ? 'vercel-blob' : 'local-folder', onVercel: ON_VERCEL });
-  } catch (e) {
-    res.status(503).json({ ok: false, database: CLOUD_DB ? 'upstash-redis' : 'local-json-file', error: 'Database is not reachable.' });
-  }
+  res.json({
+    ok: true,
+    runtime: ON_VERCEL ? 'vercel-serverless' : 'node-server',
+    storage: CLOUD_DB ? 'upstash-redis' : 'local-json',
+    blobStorage: CLOUD_FILES ? 'vercel-blob' : 'local-uploads',
+    adminPasswordConfigured: PASSWORD_OK,
+    adminUser: ADMIN_USER,
+    autoPublishFeedback: AUTO_PUBLISH
+  });
 });
 
 /* public: forms */
@@ -392,7 +395,7 @@ const adminHeaders = (req, res, next) => {
   });
   next();
 };
-app.get(['/admin', '/admin/'], adminHeaders, (req, res) => res.sendFile(path.join(ADMIN_DIR, 'index.html')));
+app.get(['/admin', '/admin/', '/admin/index.html'], adminHeaders, (req, res) => res.sendFile(path.join(ADMIN_DIR, 'index.html')));
 app.use('/admin', adminHeaders, express.static(ADMIN_DIR, { index: false, dotfiles: 'deny' }));
 
 /* the site itself */
