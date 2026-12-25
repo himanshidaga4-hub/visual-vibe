@@ -30,7 +30,7 @@ const fmt = iso => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', 
 /* ---------- login ---------- */
 function showLogin(msg) {
   const err = h('p', { class: 'err', hidden: !msg }, msg || '');
-  const u = h('input', { name: 'username', autocomplete: 'username', required: true, value: 'admin' });
+  const u = h('input', { name: 'username', autocomplete: 'username', required: true, placeholder: 'Enter username' });
   const p = h('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true });
   const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Log in');
   const form = h('form', {
@@ -50,31 +50,78 @@ function showLogin(msg) {
 }
 
 /* ---------- dashboard ---------- */
-let state = null, tab = 'enquiries';
+let state = null, tab = 'enquiries', sideOpen = false;
 async function load() {
   try { state = await api('/api/admin/data'); render(); }
   catch (e) { if (!/log in/i.test(e.message)) toast(e.message); }
 }
 const stars = n => h('span', { class: 'stars', 'aria-label': n + ' out of 5' }, '★'.repeat(n), h('span', { class: 'off' }, '★'.repeat(5 - n)));
 
+const TAB_META = {
+  enquiries: 'Enquiries',
+  feedback: 'Feedback',
+  work: 'Our work',
+  gallery: 'Gallery',
+  team: 'Team',
+  clients: 'Brands'
+};
+
 function render() {
   const s = state.stats;
+  const counts = {
+    enquiries: s.newEnquiries || s.enquiries,
+    feedback: s.feedback,
+    work: s.work,
+    gallery: s.gallery,
+    team: (state.team || []).length,
+    clients: (state.clients || []).length
+  };
+
+  const closeMobile = () => { sideOpen = false; sidebar.classList.remove('open'); backdrop.classList.remove('open'); };
+  const toggleMobile = () => { sideOpen = !sideOpen; sidebar.classList.toggle('open', sideOpen); backdrop.classList.toggle('open', sideOpen); };
+
+  const mkNav = (id, label) => h('button', {
+    class: 'side-link' + (tab === id ? ' on' : ''),
+    type: 'button',
+    onclick: () => { tab = id; sideOpen = false; render(); }
+  }, h('span', {}, label), counts[id] ? h('span', { class: 'side-count' }, counts[id]) : null);
+
+  const sidebar = h('aside', { class: 'sidebar' + (sideOpen ? ' open' : ''), 'aria-label': 'Admin navigation' },
+    h('div', { class: 'side-top' },
+      h('div', { class: 'side-brand' },
+        h('span', { class: 'brand' }, 'Visual Vibe ', h('i', {}, 'Admin')),
+        h('span', { class: 'mono' }, 'Control Panel')),
+      h('nav', { class: 'side-nav' },
+        mkNav('enquiries', 'Enquiries'),
+        mkNav('feedback', 'Feedback'),
+        mkNav('work', 'Our work'),
+        mkNav('gallery', 'Gallery'),
+        mkNav('team', 'Team'),
+        mkNav('clients', 'Brands'))),
+    h('div', { class: 'side-foot' },
+      h('a', { class: 'btn', href: '/', target: '_blank', rel: 'noopener' }, 'View site ↗'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (e) { /* ignore */ } showLogin(); } }, 'Log out')));
+
+  const backdrop = h('div', { class: 'side-backdrop' + (sideOpen ? ' open' : ''), onclick: closeMobile });
+
+  const csvBtn = tab === 'enquiries' ? h('a', { class: 'btn', href: '/api/admin/enquiries.csv' }, 'Export CSV')
+    : tab === 'feedback' ? h('a', { class: 'btn', href: '/api/admin/feedback.csv' }, 'Export CSV') : null;
+
   const top = h('header', { class: 'top' },
-    h('span', { class: 'brand' }, 'Visual Vibe ', h('i', {}, 'Admin')), h('span', { class: 'sp' }),
-    h('a', { class: 'btn', href: '/', target: '_blank', rel: 'noopener' }, 'View site ↗'),
-    h('button', { class: 'btn', type: 'button', onclick: async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (e) { /* ignore */ } showLogin(); } }, 'Log out'));
+    h('button', { class: 'btn menu-btn', type: 'button', 'aria-label': 'Toggle menu', onclick: toggleMobile }, '☰'),
+    h('h1', { class: 'page-title' }, TAB_META[tab] || 'Admin'),
+    h('span', { class: 'sp' }),
+    csvBtn);
+
   const stats = h('div', { class: 'stats' },
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'New enquiries'), h('b', { class: 'hl' }, s.newEnquiries)),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'All enquiries'), h('b', {}, s.enquiries)),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Feedback · avg rating'), h('b', {}, s.feedback ? `${s.feedback} · ${s.rating}★` : '0')),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Gallery photos'), h('b', {}, s.gallery)),
     h('div', { class: 'stat' }, h('span', { class: 'mono' }, 'Our work projects'), h('b', {}, s.work)));
-  const mkTab = (id, label) => h('button', { class: 'tab' + (tab === id ? ' on' : ''), type: 'button', onclick: () => { tab = id; render(); } }, label);
-  const csvBtn = tab === 'enquiries' ? h('a', { class: 'btn', href: '/api/admin/enquiries.csv' }, 'Export CSV')
-    : tab === 'feedback' ? h('a', { class: 'btn', href: '/api/admin/feedback.csv' }, 'Export CSV') : null;
-  const tabs = h('div', { class: 'tabs' }, mkTab('enquiries', 'Enquiries'), mkTab('feedback', 'Feedback'), mkTab('work', 'Our work'), mkTab('gallery', 'Gallery'), mkTab('team', 'Team'), mkTab('clients', 'Brands'), h('span', { class: 'sp' }), csvBtn);
+
   const body = tab === 'enquiries' ? viewEnquiries() : tab === 'feedback' ? viewFeedback() : tab === 'team' ? viewTeam() : tab === 'clients' ? viewClients() : tab === 'work' ? viewWork() : viewGallery();
-  app.replaceChildren(h('div', { class: 'wrap' }, top, stats, tabs, body));
+  app.replaceChildren(h('div', { class: 'shell' }, sidebar, backdrop, h('main', { class: 'main' }, top, h('div', { class: 'content' }, stats, body))));
 }
 
 const confirmDel = async (what, path) => {
