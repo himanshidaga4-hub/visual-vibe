@@ -58,33 +58,98 @@ export function initOurWork(ctx) {
   }
 
   /* ---- tiles ---- */
-  let tiles = [], items = [], textures = [];
+  let tiles = [], items = [], textures = [], buildGen = 0;
   const clear = () => {
+    buildGen++;
     tiles.forEach(t => { dome.remove(t); t.geometry.dispose(); t.material.dispose(); });
     textures.forEach(t => t.dispose());
     tiles = []; textures = [];
   };
+  const corsUrl = src => {
+    try {
+      const u = new URL(src, location.href);
+      if (u.origin !== location.origin) {
+        u.searchParams.set('gl', '1');
+        return u.href;
+      }
+      return u.href;
+    } catch (e) {
+      return src;
+    }
+  };
   const coverDraw = (g, img) => {
-    g.fillStyle = '#0a0f1c'; g.fillRect(0, 0, TW, TH);
+    g.save();
+    g.translate(TW, 0);
+    g.scale(-1, 1);
+    g.fillStyle = '#0a0f1c';
+    g.fillRect(0, 0, TW, TH);
     const k = Math.max(TW / img.naturalWidth, TH / img.naturalHeight);
     const w = img.naturalWidth * k, h = img.naturalHeight * k;
     g.drawImage(img, (TW - w) / 2, (TH - h) / 2, w, h);
+    g.restore();
   };
-  const makeTex = it => {
+  const drawCardFallback = (g, it) => {
+    g.save();
+    g.translate(TW, 0);
+    g.scale(-1, 1);
+    const grad = g.createLinearGradient(0, 0, TW, TH);
+    grad.addColorStop(0, '#101d35');
+    grad.addColorStop(1, '#080d1a');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, TW, TH);
+    g.strokeStyle = 'rgba(43,172,226,0.35)';
+    g.lineWidth = 2;
+    g.strokeRect(10, 10, TW - 20, TH - 20);
+    g.fillStyle = '#2bace2';
+    g.font = '600 16px ui-monospace, monospace';
+    g.fillText((it.category || 'PROJECT').toUpperCase().slice(0, 28), 30, TH / 2 - 12);
+    g.fillStyle = '#f4f6fa';
+    g.font = '600 30px Georgia, serif';
+    g.fillText((it.title || 'Untitled').slice(0, 24), 30, TH / 2 + 26);
+    g.restore();
+  };
+  const makeTex = (it, gen) => {
     const c = document.createElement('canvas'); c.width = TW; c.height = TH;
     const g = c.getContext('2d');
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = -1; tex.offset.x = 1;   // we look at the inside of the dome
-    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    // Use ClampToEdge + non-mipmap filtering for crisp non-power-of-two (512x320) WebGL textures on all GPUs
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
     if (it.image) {
-      g.fillStyle = '#101728'; g.fillRect(0, 0, TW, TH);
-      const im = new Image(); im.decoding = 'async';
-      im.onload = () => { coverDraw(g, im); tex.needsUpdate = true; draw(); };
-      im.src = it.image;
+      drawCardFallback(g, it);
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.decoding = 'async';
+      im.onload = () => {
+        if (gen !== buildGen) return;
+        try {
+          coverDraw(g, im);
+          tex.needsUpdate = true;
+          draw();
+        } catch (e) {
+          drawCardFallback(g, it);
+          tex.needsUpdate = true;
+          draw();
+        }
+      };
+      im.onerror = () => {
+        if (gen !== buildGen) return;
+        drawCardFallback(g, it);
+        tex.needsUpdate = true;
+        draw();
+      };
+      im.src = corsUrl(it.image);
     } else {
       const sc = makeScreen(it.kind, TW, TH, ''); sc.draw(2.4);
+      g.save();
+      g.translate(TW, 0);
+      g.scale(-1, 1);
       g.drawImage(sc.canvas, 0, 0, TW, TH);
+      g.restore();
     }
     textures.push(tex);
     return tex;
@@ -94,8 +159,9 @@ export function initOurWork(ctx) {
   const GROUP_PITCH = 60;      // degrees between groups
   const build = list => {
     clear();
+    const gen = buildGen;
     items = list;
-    const texs = items.map(makeTex);
+    const texs = items.map(it => makeTex(it, gen));
     let n = 0;
     BANDS.forEach(band => {
       for (let g = 0; g < 360 / GROUP_PITCH; g++) {
