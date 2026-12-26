@@ -1,6 +1,6 @@
 import { FOUNDER } from './data.js';
 
-// Team tree, left to right: founder, then managers, then members. Click a node to fold its branch.
+// Team tree, left to right: founder, then managers, then members (always expanded).
 // Managers and members are added in the admin panel (Team tab). Until then, placeholders show.
 export function initTeam(ctx) {
   const { gsap, ScrollTrigger, $, $$, H, RM } = ctx;
@@ -35,31 +35,10 @@ export function initTeam(ctx) {
   };
   const bridge = cls => { const b = document.createElement('div'); b.className = 'tbr ' + cls; b.setAttribute('aria-hidden', 'true'); return b; };
 
-  // click a node that has children to fold / unfold its branch
-  const makeToggle = (el, cls, label) => {
-    el.classList.add('has');
-    el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('aria-expanded', String(!tree.classList.contains(cls)));
-    el.setAttribute('aria-label', label);
-    const tg = document.createElement('span'); tg.className = 'tog'; tg.textContent = tree.classList.contains(cls) ? '+' : '\u2212'; tg.setAttribute('aria-hidden', 'true');
-    $('.av-box', el).append(tg);
-    const flip = () => {
-      const off = tree.classList.toggle(cls);
-      el.setAttribute('aria-expanded', String(!off));
-      tg.textContent = off ? '+' : '\u2212';
-      if (!off) {
-        const shown = cls === 'off1' ? $$('.c1 .tn, .c2 .tn', tree) : $$('.c2 .tn', tree);
-        gsap.fromTo(shown, { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.05, ease: 'power2.out', clearProps: 'transform' });
-      }
-    };
-    el.addEventListener('click', flip);
-    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-  };
-
   const render = people => {
     if (tl) { tl.scrollTrigger?.kill(); tl.kill(); tl = null; }
     tree.innerHTML = '';
     tree.classList.remove('off1', 'off2');
-    tree.classList.add('off1');   // the founder shows big on his own; click to open the team
     const mg = people.filter(p => p.level === 'manager'), mb = people.filter(p => p.level === 'member');
     const empty = !people.length;
     const managers = empty ? [{ name: 'Manager', role: 'Name to be added', ph: true }] : mg;
@@ -70,14 +49,11 @@ export function initTeam(ctx) {
     tree.append(c0);
     if (managers.length) {
       tree.append(bridge('b1'), col(managers, 'c1', 'mgr'));
-      makeToggle(founder, 'off1', 'Show or hide the team under the founder');
       if (members.length) {
         tree.append(bridge('b2'), col(members, 'c2', 'mem'));
-        $$('.c1 .tn', tree).forEach(m => makeToggle(m, 'off2', 'Show or hide team members'));
       }
     } else if (members.length) {
       tree.append(bridge('b1'), col(members, 'c1', 'mem'));
-      makeToggle(founder, 'off1', 'Show or hide the team under the founder');
     }
     animate();
   };

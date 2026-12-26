@@ -164,7 +164,7 @@ function viewFeedback() {
 
 // Resize big photos in the browser before upload (max 1800px, JPEG) so uploads stay small and fast.
 // Brand logos stay PNG (kept transparent).
-const prepare = (file, max = 1800, png = false) => new Promise((resolve, reject) => {
+const prepare = (file, max = 1800, png = false, quality = 0.92) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
@@ -172,8 +172,12 @@ const prepare = (file, max = 1800, png = false) => new Promise((resolve, reject)
     const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    const g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, 0, 0, c.width, c.height);
-    resolve(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86));
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+    g.drawImage(img, 0, 0, c.width, c.height);
+    resolve(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', quality));
   };
   img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file is not a readable image.')); };
   img.src = url;
@@ -339,7 +343,7 @@ function viewTeam() {
     onsubmit: async e => {
       e.preventDefault(); btn.disabled = true; btn.textContent = 'Adding…';
       try {
-        const data = file.files[0] ? await prepare(file.files[0], 700) : '';
+        const data = file.files[0] ? await prepare(file.files[0], 1600, false, 0.94) : '';
         await api('/api/admin/team', { method: 'POST', body: { name: name.value, role: role.value, level: level.value, data } });
         toast('Added to the team'); load();
       } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add to team'; }
