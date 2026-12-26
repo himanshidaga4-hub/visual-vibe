@@ -8,12 +8,31 @@ export function initClients(ctx) {
   const render = (clients, feedback) => {
     logos.innerHTML = '';
     logos.hidden = !clients.length;
+    logos.setAttribute('data-lenis-prevent', '');
     clients.forEach(c => {
+      const card = document.createElement('div');
+      card.className = 'cl-item';
       const d = document.createElement('div');
       d.className = 'cl-logo';
-      if (c.logo) { d.classList.add('has-img'); const im = new Image(); im.src = c.logo; im.alt = c.name; im.loading = 'lazy'; im.draggable = false; d.append(im); }
-      else d.textContent = c.name;
-      logos.append(d);
+      if (c.logo) {
+        d.classList.add('has-img');
+        const im = new Image();
+        im.src = c.logo;
+        im.alt = c.name;
+        im.loading = 'lazy';
+        im.draggable = false;
+        d.append(im);
+      } else {
+        const init = document.createElement('span');
+        init.className = 'cl-init';
+        init.textContent = c.name.slice(0, 2).toUpperCase();
+        d.append(init);
+      }
+      const nm = document.createElement('span');
+      nm.className = 'cl-name';
+      nm.textContent = c.name;
+      card.append(d, nm);
+      logos.append(card);
     });
     quotes.innerHTML = '';
     if (!feedback.length) {
@@ -45,12 +64,11 @@ export function initClients(ctx) {
       defaults: { ease: 'none' },
       scrollTrigger: { trigger: sec, start: 'top top', end: () => '+=' + ctx.N('clients'), scrub: 0.7, invalidateOnRefresh: true }
     });
-    tl.fromTo('.cl-head', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.2, ease: 'power2.out' }, 0);
-    const lg = $$('.cl-logo', sec);
-    if (lg.length) tl.fromTo(lg, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.15, stagger: 0.03, ease: 'power2.out' }, 0.12);
-    tl.fromTo($$('.q-card', sec), { opacity: 0, y: 50, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.2, stagger: 0.07, ease: 'power2.out' }, 0.25);
-    tl.fromTo('.cl-cta', { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0.6);
-    tl.to({}, { duration: 0.2 }, 0.8);
+    tl.fromTo('.cl-head', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out' }, 0);
+    if (!logos.hidden) tl.fromTo(logos, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.18, ease: 'power2.out' }, 0.08);
+    tl.fromTo($$('.q-card', sec), { opacity: 0, y: 36, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.18, stagger: 0.05, ease: 'power2.out' }, 0.2);
+    tl.fromTo('.cl-cta', { opacity: 0 }, { opacity: 1, duration: 0.12 }, 0.45);
+    tl.to({}, { duration: 0.35 }, 0.65);
   };
 
   const get = u => fetch(u, { headers: { Accept: 'application/json' } }).then(r => (r.ok ? r.json() : [])).catch(() => []);

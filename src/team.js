@@ -13,15 +13,18 @@ export function initTeam(ctx) {
     const li = document.createElement('div');
     li.className = 'tn ' + cls + (p.ph ? ' ph' : '');
     if (kid) li.classList.add('kid', ...(idx === 0 ? ['first'] : []), ...(idx === total - 1 ? ['last'] : []));
+    const avBox = document.createElement('div');
+    avBox.className = 'av-box';
     const av = document.createElement('div');
     av.className = 'av';
     if (p.photo) { const im = new Image(); im.src = p.photo; im.alt = p.name; im.loading = 'lazy'; im.draggable = false; av.append(im); }
     else av.textContent = p.ph ? '+' : initials(p.name);
+    avBox.append(av);
     const tx = document.createElement('div'); tx.className = 'tx';
     const nm = document.createElement('b'); nm.textContent = p.name;
     const rl = document.createElement('span'); rl.className = 'mono'; rl.textContent = p.role;
     tx.append(nm, rl);
-    li.append(av, tx);
+    li.append(avBox, tx);
     return li;
   };
   const col = (list, cls, name) => {
@@ -38,7 +41,7 @@ export function initTeam(ctx) {
     el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('aria-expanded', String(!tree.classList.contains(cls)));
     el.setAttribute('aria-label', label);
     const tg = document.createElement('span'); tg.className = 'tog'; tg.textContent = tree.classList.contains(cls) ? '+' : '\u2212'; tg.setAttribute('aria-hidden', 'true');
-    $('.av', el).append(tg);
+    $('.av-box', el).append(tg);
     const flip = () => {
       const off = tree.classList.toggle(cls);
       el.setAttribute('aria-expanded', String(!off));

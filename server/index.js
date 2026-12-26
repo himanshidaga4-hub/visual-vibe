@@ -267,7 +267,6 @@ app.post('/api/admin/clients', admin, express.json({ limit: '8mb' }), async (req
   const b = req.body || {};
   const name = clean(b.name, 80);
   if (!name) return res.status(400).json({ ok: false, error: 'Please enter the brand name.' });
-  if (db.clients.length >= 24) return res.status(400).json({ ok: false, error: 'Brand list is full (24). Remove one first.' });
   let file = '';
   if (b.data) { const r = await storeImage(b.data, 'png'); if (r.error) return res.status(400).json({ ok: false, error: r.error }); file = r.file; }
   db.clients.push({ id: crypto.randomUUID(), name, file, createdAt: new Date().toISOString() });

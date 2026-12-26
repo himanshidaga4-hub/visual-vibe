@@ -181,8 +181,11 @@ export function initOurWork(ctx) {
       }
     });
     const real = items.some(i => i.image);
-    numEl.textContent = String(real ? items.length : 0).padStart(2, '0');
-    numEl.closest('.w-count').hidden = !real;
+    if (numEl) {
+      numEl.textContent = String(real ? items.length : 0).padStart(2, '0');
+      const wc = numEl.closest('.w-count');
+      if (wc) wc.hidden = !real;
+    }
     const words = items.map(i => i.title.toUpperCase()).join('   \u2022   ') + '   \u2022   ';
     tr.innerHTML = '';
     for (let k = 0; k < 2; k++) { const sp = document.createElement('span'); sp.textContent = words + words; tr.append(sp); }
