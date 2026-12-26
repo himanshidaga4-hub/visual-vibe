@@ -17,7 +17,7 @@ export function initTeam(ctx) {
     avBox.className = 'av-box';
     const av = document.createElement('div');
     av.className = 'av';
-    if (p.photo) { const im = new Image(); im.src = p.photo; im.alt = p.name; im.loading = 'lazy'; im.draggable = false; av.append(im); }
+    if (p.photo) { const im = new Image(); im.src = p.photo; im.alt = p.name; im.decoding = 'async'; im.draggable = false; av.append(im); }
     else av.textContent = p.ph ? '+' : initials(p.name);
     avBox.append(av);
     const tx = document.createElement('div'); tx.className = 'tx';
@@ -61,14 +61,19 @@ export function initTeam(ctx) {
   const animate = () => {
     if (RM) return;
     const cols = $$('.tcol', tree);
+    // On mobile phones, keep every team member & photo immediately visible (no hidden scroll steps)
+    if (innerWidth < 800) {
+      gsap.set($$('.tn', tree), { opacity: 1, x: 0, scale: 1 });
+      return;
+    }
     tl = gsap.timeline({
       defaults: { ease: 'none' },
-      scrollTrigger: { trigger: sec, start: 'top top', end: () => '+=' + ctx.N('team'), scrub: 0.7, invalidateOnRefresh: true }
+      scrollTrigger: { trigger: sec, start: 'top top', end: () => '+=' + ctx.N('team'), scrub: 0.5, invalidateOnRefresh: true }
     });
     cols.forEach((c, i) => {
-      tl.fromTo($$('.tn', c), { opacity: 0, x: -30, scale: 0.96 }, { opacity: 1, x: 0, scale: 1, stagger: 0.06, duration: 0.5, ease: 'power2.out' }, i * 0.7 + 0.1);
+      tl.fromTo($$('.tn', c), { opacity: 0, x: -24, scale: 0.97 }, { opacity: 1, x: 0, scale: 1, stagger: 0.03, duration: 0.28, ease: 'power2.out' }, i * 0.14);
     });
-    tl.to({}, { duration: 0.3 });
+    tl.to({}, { duration: 0.4 });
     gsap.set(tree, { clearProps: 'opacity' });
   };
 

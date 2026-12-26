@@ -37,8 +37,71 @@ export function initGallery(ctx) {
   const mobile = innerWidth < 800;
   const L = mobile ? MOB : DESK;
   const pad = n => String(n).padStart(2, '0');
-  let items = [], page = 0, entered = RM, busy = false;
+  let items = [], page = 0, entered = RM, busy = false, lbIdx = 0;
   const pages = () => Math.max(1, Math.ceil(items.length / L.per));
+
+  // Full-size Gallery Lightbox modal (reuses ctx.modal)
+  const lb = document.createElement('div');
+  lb.className = 'modal gal-modal';
+  lb.hidden = true;
+  lb.setAttribute('role', 'dialog');
+  lb.setAttribute('aria-modal', 'true');
+  lb.setAttribute('aria-labelledby', 'galLbTitle');
+  lb.innerHTML = `<div class="m-back" data-close></div>
+    <div class="m-card wide gal-m-card" data-lenis-prevent>
+      <button class="m-x" type="button" data-close aria-label="Close">×</button>
+      <div class="gal-m-stage" id="galLbStage">
+        <button class="gal-nav l" id="galLbPrev" type="button" aria-label="Previous photo">←</button>
+        <div class="gal-m-media" id="galLbMedia"></div>
+        <button class="gal-nav r" id="galLbNext" type="button" aria-label="Next photo">→</button>
+      </div>
+      <div class="gal-m-foot">
+        <div>
+          <p class="mono gal-m-num" id="galLbNum"></p>
+          <h2 id="galLbTitle"></h2>
+          <p class="m-sub gal-m-cap" id="galLbCap"></p>
+        </div>
+      </div>
+    </div>`;
+  document.body.append(lb);
+  lb.addEventListener('click', e => { if (e.target.closest('[data-close]')) ctx.modal.close(); });
+
+  const showLb = idx => {
+    if (!items.length) return;
+    lbIdx = (idx + items.length) % items.length;
+    const it = items[lbIdx];
+    const media = $('#galLbMedia', lb);
+    media.replaceChildren();
+    if (it.url) {
+      const im = new Image();
+      im.src = it.url;
+      im.alt = it.title || 'Visual Vibe gallery photo';
+      im.decoding = 'async';
+      media.append(im);
+    } else {
+      const sc = makeScreen(it.kind, 960, 600, '');
+      sc.draw(2.4);
+      sc.canvas.setAttribute('role', 'img');
+      sc.canvas.setAttribute('aria-label', (it.title || 'Preview') + ' preview');
+      media.append(sc.canvas);
+    }
+    $('#galLbNum', lb).textContent = pad(lbIdx + 1) + ' / ' + pad(items.length);
+    $('#galLbTitle', lb).textContent = it.title || 'Gallery Photo';
+    const capEl = $('#galLbCap', lb);
+    capEl.textContent = it.caption || '';
+    capEl.hidden = !it.caption;
+    const single = items.length < 2;
+    $('#galLbPrev', lb).hidden = single;
+    $('#galLbNext', lb).hidden = single;
+  };
+  const openLb = idx => { showLb(idx); ctx.modal.open(lb); };
+  $('#galLbPrev', lb).addEventListener('click', () => showLb(lbIdx - 1));
+  $('#galLbNext', lb).addEventListener('click', () => showLb(lbIdx + 1));
+  document.addEventListener('keydown', e => {
+    if (lb.hidden) return;
+    if (e.key === 'ArrowLeft') showLb(lbIdx - 1);
+    else if (e.key === 'ArrowRight') showLb(lbIdx + 1);
+  });
 
   const fill = (box, it, i, span) => {
     if (it.url) {
@@ -63,16 +126,22 @@ export function initGallery(ctx) {
     track.style.setProperty('--gc', L.cols);
     track.style.setProperty('--gr', L.rows);
     slice.forEach((it, k) => {
+      const absIdx = page * L.per + k;
       const f = document.createElement('figure');
       f.className = 'g-card';
+      f.setAttribute('role', 'button');
+      f.setAttribute('tabindex', '0');
+      f.setAttribute('aria-label', 'Open photo: ' + (it.title || 'Gallery photo ' + (absIdx + 1)));
       f.style.gridColumn = sp[k].c + ' / span ' + sp[k].w;
       f.style.gridRow = sp[k].r + ' / span ' + sp[k].h;
       f.innerHTML = '<div class="g-img"></div><figcaption><span class="mono"></span><b></b><small></small></figcaption>';
-      $('.mono', f).textContent = pad(page * L.per + k + 1);
+      $('.mono', f).textContent = pad(absIdx + 1);
       $('b', f).textContent = it.title || '';
       $('small', f).textContent = it.caption || '';
       fill($('.g-img', f), it, k, sp[k]);
       if (!it.url) f.classList.add('ph');
+      f.addEventListener('click', () => openLb(absIdx));
+      f.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLb(absIdx); } });
       track.append(f);
     });
     pager.hidden = pages() < 2;
