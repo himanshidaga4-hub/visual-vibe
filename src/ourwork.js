@@ -57,10 +57,23 @@ export function initOurWork(ctx) {
     dome.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16 })));
   }
 
+  /* ---- video helpers (direct MP4/WebM, YouTube, Vimeo) ---- */
+  const ytId = url => {
+    const m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/i);
+    return m ? m[1] : '';
+  };
+  const vimeoId = url => {
+    const m = String(url || '').match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+    return m ? m[1] : '';
+  };
+  const isDirectVideo = url => /\.(mp4|webm|mov)(?:[?#]|$)/i.test(String(url || '')) || /^\/uploads\//i.test(String(url || ''));
+
   /* ---- tiles ---- */
-  let tiles = [], items = [], textures = [], buildGen = 0;
+  let tiles = [], items = [], textures = [], videoEntries = [], buildGen = 0, modalOpen = false;
   const clear = () => {
     buildGen++;
+    videoEntries.forEach(ve => { try { ve.video.pause(); ve.video.removeAttribute('src'); ve.video.load(); } catch (e) {} });
+    videoEntries = [];
     tiles.forEach(t => { dome.remove(t); t.geometry.dispose(); t.material.dispose(); });
     textures.forEach(t => t.dispose());
     tiles = []; textures = [];
@@ -108,6 +121,38 @@ export function initOurWork(ctx) {
     g.fillText((it.title || 'Untitled').slice(0, 24), 30, TH / 2 + 26);
     g.restore();
   };
+  const drawPlayBadge = g => {
+    g.save();
+    g.translate(TW, 0);
+    g.scale(-1, 1);
+    // Subtle dark vignette + glowing cyan Play circle + VIDEO pill
+    g.fillStyle = 'rgba(6,9,19,0.22)';
+    g.fillRect(0, 0, TW, TH);
+    const cx = TW / 2, cy = TH / 2, r = 34;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(10,15,28,0.72)';
+    g.fill();
+    g.lineWidth = 3;
+    g.strokeStyle = '#2bace2';
+    g.stroke();
+    g.beginPath();
+    g.moveTo(cx - 10, cy - 14);
+    g.lineTo(cx + 16, cy);
+    g.lineTo(cx - 10, cy + 14);
+    g.closePath();
+    g.fillStyle = '#2bace2';
+    g.fill();
+    g.fillStyle = 'rgba(10,15,28,0.82)';
+    g.fillRect(16, 16, 78, 26);
+    g.strokeStyle = 'rgba(43,172,226,0.65)';
+    g.lineWidth = 1.5;
+    g.strokeRect(16, 16, 78, 26);
+    g.fillStyle = '#a9def5';
+    g.font = '700 12px ui-monospace, monospace';
+    g.fillText('VIDEO', 34, 34);
+    g.restore();
+  };
   const makeTex = (it, gen) => {
     const c = document.createElement('canvas'); c.width = TW; c.height = TH;
     const g = c.getContext('2d');
@@ -119,8 +164,15 @@ export function initOurWork(ctx) {
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
-    if (it.image) {
-      drawCardFallback(g, it);
+
+    const isVid = it.type === 'video' && !!it.video;
+    const yt = isVid ? ytId(it.video) : '';
+    const directVid = isVid && !yt && !vimeoId(it.video);
+    const thumbSrc = it.image || (yt ? `https://img.youtube.com/vi/${yt}/hqdefault.jpg` : '');
+
+    if (thumbSrc) {
+      drawCardFallback(g, { ...it, category: isVid ? (it.category || 'VIDEO') : it.category });
+      if (isVid) drawPlayBadge(g);
       const im = new Image();
       im.crossOrigin = 'anonymous';
       im.decoding = 'async';
@@ -128,10 +180,12 @@ export function initOurWork(ctx) {
         if (gen !== buildGen) return;
         try {
           coverDraw(g, im);
+          if (isVid) drawPlayBadge(g);
           tex.needsUpdate = true;
           draw();
         } catch (e) {
           drawCardFallback(g, it);
+          if (isVid) drawPlayBadge(g);
           tex.needsUpdate = true;
           draw();
         }
@@ -139,10 +193,14 @@ export function initOurWork(ctx) {
       im.onerror = () => {
         if (gen !== buildGen) return;
         drawCardFallback(g, it);
+        if (isVid) drawPlayBadge(g);
         tex.needsUpdate = true;
         draw();
       };
-      im.src = corsUrl(it.image);
+      im.src = corsUrl(thumbSrc);
+    } else if (isVid) {
+      drawCardFallback(g, { ...it, category: it.category || 'VIDEO REEL' });
+      drawPlayBadge(g);
     } else {
       const sc = makeScreen(it.kind, TW, TH, ''); sc.draw(2.4);
       g.save();
@@ -151,36 +209,102 @@ export function initOurWork(ctx) {
       g.drawImage(sc.canvas, 0, 0, TW, TH);
       g.restore();
     }
+
+    // For uploaded/direct MP4/WebM videos, stream live muted frames straight into the 3D dome tile
+    if (directVid && !RM && (isDirectVideo(it.video) || /^https?:\/\//i.test(it.video))) {
+      const v = document.createElement('video');
+      v.muted = true;
+      v.defaultMuted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      v.setAttribute('muted', '');
+      v.crossOrigin = 'anonymous';
+      v.preload = 'metadata';
+      v.src = corsUrl(it.video);
+      videoEntries.push({ video: v, ctx: g, tex, ready: false });
+      v.addEventListener('loadeddata', () => {
+        if (gen !== buildGen) return;
+        const ve = videoEntries.find(x => x.video === v);
+        if (ve) ve.ready = true;
+        try {
+          g.save(); g.translate(TW, 0); g.scale(-1, 1);
+          const k = Math.max(TW / (v.videoWidth || TW), TH / (v.videoHeight || TH));
+          const w = (v.videoWidth || TW) * k, h = (v.videoHeight || TH) * k;
+          g.drawImage(v, (TW - w) / 2, (TH - h) / 2, w, h);
+          g.restore();
+          drawPlayBadge(g);
+          tex.needsUpdate = true;
+          draw();
+        } catch (e) { /* keep poster/fallback */ }
+      });
+    }
+
     textures.push(tex);
     return tex;
   };
-  // Three bands of tile groups (3 across, 2 down) with empty grid between the groups and between the bands.
+  // Image project clusters (3 across, 2 down)
   const BANDS = [{ e0: -32, off: 0 }, { e0: 8, off: 30 }, { e0: 48, off: 0 }];
+  // Video clusters placed directly inside the empty black bands & side gaps (2 across, 2 down — zero overlap!)
+  const VIDEO_BANDS = [
+    { e0: -12, off: 0, cols: 2 },
+    { e0: -12, off: 30, cols: 2 },
+    { e0: 28, off: 0, cols: 2 },
+    { e0: 28, off: 30, cols: 2 },
+    { e0: -32, off: 30, cols: 2 },
+    { e0: 8, off: 0, cols: 2 }
+  ];
   const GROUP_PITCH = 60;      // degrees between groups
   const build = list => {
     clear();
     const gen = buildGen;
     items = list;
-    const texs = items.map(it => makeTex(it, gen));
+    const imgItems = list.filter(it => it.type !== 'video');
+    const vidItems = list.filter(it => it.type === 'video');
+    const primaryPool = imgItems.length ? imgItems : list;
+    const primaryTexs = primaryPool.map(it => makeTex(it, gen));
     let n = 0;
     BANDS.forEach(band => {
       for (let g = 0; g < 360 / GROUP_PITCH; g++) {
         const a0 = band.off + g * GROUP_PITCH - 1.5 * CELL_A;          // left edge of this group
         for (let row = 0; row < 2; row++) {
           for (let col = 0; col < 3; col++) {
-            const idx = (n++ * 5 + 1) % items.length;
+            const idx = (n++ * 5 + 1) % primaryPool.length;
             const pa = (a0 + col * CELL_A + 0.4) * DEG, pl = (CELL_A - 0.8) * DEG;
             const e1 = band.e0 + (1 - row) * CELL_E + 0.4, hE = (CELL_E - 0.8);
             const geo = new THREE.SphereGeometry(R - 0.05, 6, 4, FRONT + pa, pl, (90 - e1 - hE) * DEG, hE * DEG);
-            const mat = new THREE.MeshBasicMaterial({ map: texs[idx], side: THREE.BackSide, color: 0xd2d9e8 });
+            const mat = new THREE.MeshBasicMaterial({ map: primaryTexs[idx], side: THREE.BackSide, color: 0xd2d9e8 });
             const m = new THREE.Mesh(geo, mat);
-            m.userData.item = items[idx];
+            m.userData.item = primaryPool[idx];
             dome.add(m); tiles.push(m);
           }
         }
       }
     });
-    const real = items.some(i => i.image);
+    // Fill every empty black gap band with company videos once at least 1 video is added in Admin
+    if (vidItems.length) {
+      const vidTexs = vidItems.map(it => makeTex(it, gen));
+      let vn = 0;
+      VIDEO_BANDS.forEach(band => {
+        for (let g = 0; g < 360 / GROUP_PITCH; g++) {
+          const cols = band.cols || 2;
+          const a0 = band.off + g * GROUP_PITCH - (cols / 2) * CELL_A;
+          for (let row = 0; row < 2; row++) {
+            for (let col = 0; col < cols; col++) {
+              const idx = vn++ % vidItems.length;
+              const pa = (a0 + col * CELL_A + 0.4) * DEG, pl = (CELL_A - 0.8) * DEG;
+              const e1 = band.e0 + (1 - row) * CELL_E + 0.4, hE = (CELL_E - 0.8);
+              const geo = new THREE.SphereGeometry(R - 0.05, 6, 4, FRONT + pa, pl, (90 - e1 - hE) * DEG, hE * DEG);
+              const mat = new THREE.MeshBasicMaterial({ map: vidTexs[idx], side: THREE.BackSide, color: 0xe6f3fa });
+              const m = new THREE.Mesh(geo, mat);
+              m.userData.item = vidItems[idx];
+              dome.add(m); tiles.push(m);
+            }
+          }
+        }
+      });
+    }
+    const real = items.some(i => i.image || i.video);
     if (numEl) {
       numEl.textContent = String(real ? items.length : 0).padStart(2, '0');
       const wc = numEl.closest('.w-count');
@@ -271,14 +395,14 @@ export function initOurWork(ctx) {
   const placeholders = SERVICES.map((s, i) => ({ kind: s.kind, title: s.title, category: 'Sample preview', description: s.line, service: i }));
   build(placeholders);
 
-  /* ---- project window ---- */
+  /* ---- project / video window ---- */
   const m = document.createElement('div');
   m.className = 'modal ow-modal'; m.hidden = true;
   m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'owT');
   m.innerHTML = `<div class="m-back" data-close></div>
     <div class="m-card wide" data-lenis-prevent>
       <button class="m-x" type="button" data-close aria-label="Close">\u00D7</button>
-      <img class="ow-img" alt="" hidden>
+      <div class="ow-media" id="owMedia"></div>
       <p class="lab" id="owK"></p>
       <h2 id="owT"></h2>
       <p class="ow-desc m-sub" id="owD"></p>
@@ -286,19 +410,73 @@ export function initOurWork(ctx) {
     </div>`;
   document.body.append(m);
   const q = s => m.querySelector(s);
-  m.addEventListener('click', e => { if (e.target.closest('[data-close]')) ctx.modal.close(); });
-  q('#owEnq').addEventListener('click', () => { ctx.modal.close(); setTimeout(() => ctx.openEnquiry(''), 320); });
+  const stopModalMedia = () => {
+    modalOpen = false;
+    q('#owMedia').replaceChildren();
+  };
+  const closeModal = () => {
+    stopModalMedia();
+    ctx.modal.close();
+  };
+  m.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) stopModalMedia(); });
+  q('#owEnq').addEventListener('click', () => { closeModal(); setTimeout(() => ctx.openEnquiry(''), 320); });
   function openItem(it) {
     if (it.service !== undefined) { ctx.openService(it.service); return; }   // a sample tile opens the service
-    const img = q('.ow-img');
-    img.hidden = !it.image; img.src = it.image || ''; img.alt = it.title;
-    q('#owK').textContent = it.category || 'Project';
+    const media = q('#owMedia');
+    media.replaceChildren();
+    modalOpen = true;
+    videoEntries.forEach(ve => { try { ve.video.pause(); } catch (e) {} });
+
+    if (it.type === 'video' && it.video) {
+      const yt = ytId(it.video);
+      const vm = vimeoId(it.video);
+      if (yt) {
+        const ifr = document.createElement('iframe');
+        ifr.className = 'ow-iframe';
+        ifr.src = `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`;
+        ifr.title = it.title || 'Company video';
+        ifr.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        ifr.allowFullscreen = true;
+        media.append(ifr);
+      } else if (vm) {
+        const ifr = document.createElement('iframe');
+        ifr.className = 'ow-iframe';
+        ifr.src = `https://player.vimeo.com/video/${vm}?autoplay=1`;
+        ifr.title = it.title || 'Company video';
+        ifr.allow = 'autoplay; fullscreen; picture-in-picture';
+        ifr.allowFullscreen = true;
+        media.append(ifr);
+      } else {
+        const v = document.createElement('video');
+        v.className = 'ow-video';
+        v.src = it.video;
+        if (it.image) v.poster = it.image;
+        v.controls = true;
+        v.autoplay = true;
+        v.playsInline = true;
+        media.append(v);
+      }
+      media.hidden = false;
+    } else if (it.image) {
+      const img = document.createElement('img');
+      img.className = 'ow-img';
+      img.src = it.image;
+      img.alt = it.title || 'Project';
+      media.append(img);
+      media.hidden = false;
+    } else {
+      media.hidden = true;
+    }
+
+    q('#owK').textContent = it.category || (it.type === 'video' ? 'Company video' : 'Project');
     q('#owT').textContent = it.title;
     q('#owD').textContent = it.description || '';
     q('#owD').hidden = !it.description;
     const a = q('#owLink');
-    a.hidden = !/^https?:\/\//i.test(it.link || '');
-    if (!a.hidden) a.href = it.link;
+    const href = /^https?:\/\//i.test(it.link || '') ? it.link : '';
+    a.hidden = !href;
+    if (!a.hidden) a.href = href;
     ctx.modal.open(m);
     q('.m-card').scrollTop = 0;
   }
@@ -309,8 +487,33 @@ export function initOurWork(ctx) {
     gsap.fromTo('.ow-head,.ow-coord,.ow-ticker', { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 0.8 + 'px', end: 'top top', scrub: true } });
     ScrollTrigger.create({ trigger: sec, start: 'top top', end: () => '+=' + ctx.N('ourwork'), scrub: 0.6, onUpdate: s => { scrollYaw = -s.progress * Math.PI * 0.9; } });
     const onScreen = () => { const y = scrollY, top = ctx.secTop('ourwork'); return y > top - H() * 1.1 && y < top + ctx.N('ourwork') + H() * 1.3; };
+    const syncVideos = active => {
+      videoEntries.forEach(ve => {
+        if (active && !modalOpen && !document.hidden) {
+          if (ve.video.paused) ve.video.play().catch(() => {});
+          if (ve.ready && ve.video.readyState >= 2) {
+            try {
+              const g = ve.ctx;
+              g.save(); g.translate(TW, 0); g.scale(-1, 1);
+              const vw = ve.video.videoWidth || TW, vh = ve.video.videoHeight || TH;
+              const k = Math.max(TW / vw, TH / vh);
+              const w = vw * k, h = vh * k;
+              g.drawImage(ve.video, (TW - w) / 2, (TH - h) / 2, w, h);
+              g.restore();
+              drawPlayBadge(g);
+              ve.tex.needsUpdate = true;
+            } catch (e) {}
+          }
+        } else if (!ve.video.paused) {
+          try { ve.video.pause(); } catch (e) {}
+        }
+      });
+    };
+    let vidTick = 0;
     gsap.ticker.add((t, dt) => {
-      if (!onScreen() || document.hidden) return;
+      const vis = onScreen() && !document.hidden;
+      if (!vis) { syncVideos(false); return; }
+      if (++vidTick % 2 === 0) syncVideos(true);
       const d = Math.min(dt, 50) / 16.67;
       if (!dragging) {
         yaw += vYaw * d; vYaw *= Math.pow(0.94, d);

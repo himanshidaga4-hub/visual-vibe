@@ -66,7 +66,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--b)}
 .up .wide{grid-column:1/-1}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .ph{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid}
-.ph img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:var(--ink)}
+.ph img,.ph video{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:var(--ink)}
+.ph-vid{width:100%;aspect-ratio:16/10;display:grid;place-items:center;background:linear-gradient(135deg,#0d1930,#060b16);color:var(--b);font:700 13px var(--mono);letter-spacing:.16em}
 .ph div{padding:12px 14px;display:grid;gap:8px}
 .ph b{font-weight:600}
 .ph small{color:var(--dim)}

@@ -75,7 +75,8 @@ const fileUrl = f => !f ? '' : /^https?:\/\//.test(f) ? f : '/uploads/' + f;
 const putFile = async (name, buf, ext) => {
   if (!CLOUD_FILES) { await fsp.writeFile(path.join(UPLOAD_DIR, name), buf); return name; }
   const { put } = await import('@vercel/blob');
-  const r = await put('visualvibe/' + name, buf, { access: 'public', addRandomSuffix: false, contentType: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg' });
+  const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'mp4' ? 'video/mp4' : ext === 'webm' ? 'video/webm' : 'image/jpeg';
+  const r = await put('visualvibe/' + name, buf, { access: 'public', addRandomSuffix: false, contentType: mime });
   return r.url;
 };
 const dropFile = async f => {
@@ -370,6 +371,21 @@ const storeImage = async (data, only) => {
   const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
   return { file: await putFile(file, buf, ext) };
 };
+const sniffVideo = b => {
+  if (b.length < 12) return null;
+  if (b.toString('ascii', 4, 8) === 'ftyp') return 'mp4';
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'webm';
+  return null;
+};
+const storeVideo = async data => {
+  if (typeof data !== 'string') return { error: 'No video received.' };
+  const buf = Buffer.from(data.replace(/^data:video\/[a-z0-9+.-]+;base64,/i, ''), 'base64');
+  if (!buf.length || buf.length > 4 * 1024 * 1024) return { error: 'Video file must be under 4 MB. For larger videos, paste a YouTube, Vimeo, or direct MP4 URL instead.' };
+  const ext = sniffVideo(buf);
+  if (!ext) return { error: 'Only MP4 or WebM video files are allowed.' };
+  const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
+  return { file: await putFile(file, buf, ext) };
+};
 const publicTeam = t => ({ id: t.id, name: t.name, role: t.role, level: t.level, photo: t.file ? fileUrl(t.file) : null });
 app.get('/api/team', (req, res) => {
   res.set('Cache-Control', 'no-cache');
@@ -452,45 +468,115 @@ app.delete('/api/admin/gallery/:id', admin, async (req, res) => {
   res.json({ ok: true });
 });
 
-/* Our work: projects shown on the dome (managed in the admin panel) */
-const publicWork = w => ({ id: w.id, title: w.title, category: w.category, description: w.description, link: w.link, image: fileUrl(w.file), createdAt: w.createdAt });
+/* Our work: image projects & company videos shown on the dome (managed in the admin panel) */
+const publicWork = w => ({
+  id: w.id,
+  type: w.type === 'video' ? 'video' : 'image',
+  title: w.title,
+  category: w.category,
+  description: w.description,
+  link: w.link,
+  image: w.file ? fileUrl(w.file) : '',
+  video: w.videoFile ? fileUrl(w.videoFile) : (w.videoUrl || ''),
+  createdAt: w.createdAt
+});
 app.get('/api/work', (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.json(db.work.map(publicWork));
 });
-app.post('/api/admin/work', admin, express.json({ limit: '8mb' }), async (req, res) => {
+app.post('/api/admin/work', admin, express.json({ limit: '10mb' }), async (req, res) => {
   const b = req.body || {};
+  const type = b.type === 'video' ? 'video' : 'image';
   const title = clean(b.title, 80);
-  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the project title.' });
-  if (db.work.length >= 60) return res.status(400).json({ ok: false, error: 'Our work is full (60 projects). Delete one first.' });
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the title.' });
+  if (db.work.length >= 100) return res.status(400).json({ ok: false, error: 'Our work is full (100 items). Delete one first.' });
   let link = clean(b.link, 300);
   if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The link must start with http:// or https://' });
-  const r = await storeImage(b.data);
-  if (r.error) return res.status(400).json({ ok: false, error: r.error });
-  db.work.push({ id: crypto.randomUUID(), title, category: clean(b.category, 60), description: clean(b.description, 600, true), link, file: r.file, createdAt: new Date().toISOString() });
+  let videoUrl = clean(b.videoUrl, 500);
+  if (videoUrl && !/^https?:\/\/[^\s]+$/i.test(videoUrl)) return res.status(400).json({ ok: false, error: 'The video URL must start with http:// or https://' });
+
+  let file = '', videoFile = '';
+  if (type === 'video') {
+    if (b.videoData) {
+      const vr = await storeVideo(b.videoData);
+      if (vr.error) return res.status(400).json({ ok: false, error: vr.error });
+      videoFile = vr.file;
+      videoUrl = '';
+    } else if (!videoUrl) {
+      return res.status(400).json({ ok: false, error: 'Upload an MP4/WebM video (under 4 MB) or paste a video URL (YouTube, Vimeo, or direct MP4).' });
+    }
+    if (b.data) {
+      const ir = await storeImage(b.data);
+      if (ir.error) { if (videoFile) await dropFile(videoFile); return res.status(400).json({ ok: false, error: ir.error }); }
+      file = ir.file;
+    }
+  } else {
+    const r = await storeImage(b.data);
+    if (r.error) return res.status(400).json({ ok: false, error: r.error });
+    file = r.file;
+  }
+
+  db.work.push({
+    id: crypto.randomUUID(),
+    type,
+    title,
+    category: clean(b.category, 60),
+    description: clean(b.description, 600, true),
+    link,
+    file,
+    videoFile,
+    videoUrl,
+    createdAt: new Date().toISOString()
+  });
   await save(); res.json({ ok: true });
 });
-app.patch('/api/admin/work/:id', admin, express.json({ limit: '8mb' }), async (req, res) => {
+app.patch('/api/admin/work/:id', admin, express.json({ limit: '10mb' }), async (req, res) => {
   const w = db.work.find(x => x.id === req.params.id);
   if (!w) return res.status(404).json({ ok: false, error: 'Not found.' });
   const b = req.body || {};
+  const type = b.type === 'video' ? 'video' : b.type === 'image' ? 'image' : (w.type === 'video' ? 'video' : 'image');
   const title = clean(b.title, 80);
-  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the project title.' });
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the title.' });
   const link = clean(b.link, 300);
   if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The link must start with http:// or https://' });
-  let oldFile = '';
+  const videoUrl = 'videoUrl' in b ? clean(b.videoUrl, 500) : (w.videoUrl || '');
+  if (videoUrl && !/^https?:\/\/[^\s]+$/i.test(videoUrl)) return res.status(400).json({ ok: false, error: 'The video URL must start with http:// or https://' });
+
+  let oldFile = '', oldVideoFile = '';
   if (b.data) {
     const r = await storeImage(b.data);
     if (r.error) return res.status(400).json({ ok: false, error: r.error });
     oldFile = w.file;
     w.file = r.file;
   }
+  if (type === 'video') {
+    if (b.videoData) {
+      const vr = await storeVideo(b.videoData);
+      if (vr.error) return res.status(400).json({ ok: false, error: vr.error });
+      oldVideoFile = w.videoFile;
+      w.videoFile = vr.file;
+      w.videoUrl = '';
+    } else if (videoUrl && videoUrl !== w.videoUrl) {
+      oldVideoFile = w.videoFile;
+      w.videoFile = '';
+      w.videoUrl = videoUrl;
+    } else if (!w.videoFile && !videoUrl) {
+      return res.status(400).json({ ok: false, error: 'Please keep/upload a video file or provide a video URL.' });
+    }
+  } else {
+    if (!w.file) return res.status(400).json({ ok: false, error: 'Please upload a cover image for an image project.' });
+    oldVideoFile = w.videoFile;
+    w.videoFile = '';
+    w.videoUrl = '';
+  }
+  w.type = type;
   w.title = title;
   w.category = clean(b.category, 60);
   w.description = clean(b.description, 600, true);
   w.link = link;
   await save();
   if (oldFile) await dropFile(oldFile);
+  if (oldVideoFile) await dropFile(oldVideoFile);
   res.json({ ok: true });
 });
 app.delete('/api/admin/work/:id', admin, async (req, res) => {
@@ -499,6 +585,7 @@ app.delete('/api/admin/work/:id', admin, async (req, res) => {
   const [w] = db.work.splice(i, 1);
   await save();
   await dropFile(w.file);
+  await dropFile(w.videoFile);
   res.json({ ok: true });
 });
 
@@ -580,7 +667,7 @@ const adminHeaders = (req, res, next) => {
   res.set({
     'X-Robots-Tag': 'noindex, nofollow, noarchive',
     'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://*.public.blob.vercel-storage.com; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://*.public.blob.vercel-storage.com; media-src 'self' data: blob: https://*.public.blob.vercel-storage.com; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'X-Frame-Options': 'DENY'
   });
   next();

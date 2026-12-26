@@ -134,6 +134,14 @@ const confirmDel = async (what, path) => {
 };
 
 /* ---------- reusable Edit modal (safe DOM, zero innerHTML) ---------- */
+const readVideoFile = file => new Promise((resolve, reject) => {
+  if (file.size > 4 * 1024 * 1024) return reject(new Error('Video file must be under 4 MB. For larger videos, paste a YouTube, Vimeo, or direct MP4 URL instead.'));
+  const fr = new FileReader();
+  fr.onload = () => resolve(String(fr.result || ''));
+  fr.onerror = () => reject(new Error('Could not read video file.'));
+  fr.readAsDataURL(file);
+});
+
 function openEditModal(title, fields, onSave) {
   const controls = {};
   const close = () => { document.removeEventListener('keydown', onKey); back.remove(); };
@@ -153,8 +161,8 @@ function openEditModal(title, fields, onSave) {
       el = h('input', { type: 'checkbox', checked: !!f.value });
       controls[f.name] = { el, type: f.type };
       return h('label', { class: 'chk wide' }, el, h('span', {}, f.label));
-    } else if (f.type === 'file') {
-      el = h('input', { type: 'file', accept: f.accept || 'image/png,image/jpeg,image/webp' });
+    } else if (f.type === 'file' || f.type === 'videofile') {
+      el = h('input', { type: 'file', accept: f.accept || (f.type === 'videofile' ? 'video/mp4,video/webm' : 'image/png,image/jpeg,image/webp') });
     } else {
       el = h('input', { type: f.type || 'text', maxlength: f.maxlength || 200, required: !!f.required, placeholder: f.placeholder || '' });
       el.value = f.value ?? '';
@@ -173,6 +181,7 @@ function openEditModal(title, fields, onSave) {
         const vals = {};
         for (const [k, c] of Object.entries(controls)) {
           if (c.type === 'checkbox') vals[k] = c.el.checked;
+          else if (c.type === 'videofile') vals[k] = c.el.files[0] ? await readVideoFile(c.el.files[0]) : '';
           else if (c.type === 'file') vals[k] = c.el.files[0] ? await prepare(c.el.files[0], c.max || 1800, !!c.png, c.quality || 0.92) : '';
           else vals[k] = c.el.value;
         }
@@ -309,49 +318,88 @@ function viewGallery() {
 }
 
 function viewWork() {
-  const title = h('input', { maxlength: 80, required: true, placeholder: 'e.g. Billing software for a retail chain' });
-  const cat = h('input', { maxlength: 60, placeholder: 'e.g. Web app, Branding, Marketing' });
-  const desc = h('textarea', { maxlength: 600, rows: 3, placeholder: 'A few lines about the project (optional)' });
-  const link = h('input', { type: 'url', maxlength: 300, placeholder: 'https://... (optional, a live link or case study)' });
+  const typeSel = h('select', {},
+    h('option', { value: 'image' }, 'Image project'),
+    h('option', { value: 'video' }, 'Company video (fills empty dome spaces)'));
+  const title = h('input', { maxlength: 80, required: true, placeholder: 'e.g. Company reel / Billing software' });
+  const cat = h('input', { maxlength: 60, placeholder: 'e.g. Reel, Web app, Branding, Marketing' });
+  const desc = h('textarea', { maxlength: 600, rows: 3, placeholder: 'A few lines about the project or video (optional)' });
+  const link = h('input', { type: 'url', maxlength: 300, placeholder: 'https://... (optional live link or case study)' });
+  const videoUrl = h('input', { type: 'url', maxlength: 500, placeholder: 'YouTube, Vimeo, or direct MP4 URL (recommended for large videos)' });
+  const videoFile = h('input', { type: 'file', accept: 'video/mp4,video/webm' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', required: true });
+  const imgLabelTxt = h('span', { class: 'mono' }, 'Cover image (PNG, JPG or WebP)');
+  const videoUrlWrap = h('label', { class: 'wide', hidden: true }, h('span', { class: 'mono' }, 'Video URL (YouTube, Vimeo, or direct .mp4)'), videoUrl);
+  const videoFileWrap = h('label', { class: 'wide', hidden: true }, h('span', { class: 'mono' }, 'OR upload short video file (MP4 / WebM, max 4 MB)'), videoFile);
   const btn = h('button', { class: 'btn pri', type: 'submit' }, 'Add to Our work');
+
+  const syncMode = () => {
+    const isVid = typeSel.value === 'video';
+    videoUrlWrap.hidden = !isVid;
+    videoFileWrap.hidden = !isVid;
+    file.required = !isVid;
+    imgLabelTxt.textContent = isVid ? 'Poster / thumbnail image (optional)' : 'Cover image (PNG, JPG or WebP)';
+    btn.textContent = isVid ? 'Add video to Our work' : 'Add to Our work';
+  };
+  typeSel.addEventListener('change', syncMode);
+
   const form = h('form', {
     class: 'up',
     onsubmit: async e => {
       e.preventDefault();
-      if (!file.files[0]) return;
+      const isVid = typeSel.value === 'video';
+      if (!isVid && !file.files[0]) { toast('Please select a cover image.'); return; }
+      if (isVid && !videoFile.files[0] && !videoUrl.value.trim()) { toast('Upload an MP4/WebM video (max 4 MB) or paste a video URL.'); return; }
       btn.disabled = true; btn.textContent = 'Uploading…';
       try {
-        const data = await prepare(file.files[0], 1600);
-        await api('/api/admin/work', { method: 'POST', body: { title: title.value, category: cat.value, description: desc.value, link: link.value, data } });
-        toast('Project added to Our work'); load();
-      } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = 'Add to Our work'; }
+        const body = { type: typeSel.value, title: title.value, category: cat.value, description: desc.value, link: link.value };
+        if (file.files[0]) body.data = await prepare(file.files[0], 1600);
+        if (isVid) {
+          if (videoFile.files[0]) body.videoData = await readVideoFile(videoFile.files[0]);
+          else body.videoUrl = videoUrl.value.trim();
+        }
+        await api('/api/admin/work', { method: 'POST', body });
+        toast(isVid ? 'Video added to Our work' : 'Project added to Our work'); load();
+      } catch (x) { toast(x.message); btn.disabled = false; syncMode(); }
     }
   },
-    h('p', { class: 'wide mono' }, 'Projects here appear on the "Our work" dome on the website. Use a screenshot or cover image of the project.'),
-    h('label', {}, h('span', { class: 'mono' }, 'Project title'), title),
+    h('p', { class: 'wide mono' }, 'Add Image projects or Company videos. Videos automatically fill the black empty spaces on the "Our work" 3D dome!'),
+    h('label', { class: 'wide' }, h('span', { class: 'mono' }, 'Type'), typeSel),
+    h('label', {}, h('span', { class: 'mono' }, 'Title'), title),
     h('label', {}, h('span', { class: 'mono' }, 'Category'), cat),
+    videoUrlWrap,
+    videoFileWrap,
     h('label', { class: 'wide' }, h('span', { class: 'mono' }, 'Description'), desc),
-    h('label', {}, h('span', { class: 'mono' }, 'Link'), link),
-    h('label', {}, h('span', { class: 'mono' }, 'Cover image (PNG, JPG or WebP)'), file),
+    h('label', {}, h('span', { class: 'mono' }, 'External link (optional)'), link),
+    h('label', {}, imgLabelTxt, file),
     h('div', { class: 'wide' }, btn));
   const grid = state.work.length
     ? h('div', { class: 'grid' }, state.work.map(w => {
-      const edit = () => openEditModal('Edit project', [
-        { name: 'title', label: 'Project title', value: w.title, required: true, maxlength: 80 },
+      const isVid = w.type === 'video';
+      const edit = () => openEditModal(isVid ? 'Edit company video' : 'Edit project', [
+        { name: 'type', label: 'Type', type: 'select', value: w.type || 'image', options: [{ value: 'image', label: 'Image project' }, { value: 'video', label: 'Company video' }], wide: true },
+        { name: 'title', label: 'Title', value: w.title, required: true, maxlength: 80 },
         { name: 'category', label: 'Category', value: w.category || '', maxlength: 60 },
+        { name: 'videoUrl', label: 'Video URL (YouTube, Vimeo, or MP4)', type: 'url', value: (w.video && !w.video.startsWith('/uploads/') && !w.video.includes('.blob.vercel-storage.com')) ? w.video : '', maxlength: 500, wide: true },
+        { name: 'videoData', label: 'Replace uploaded video (MP4/WebM, max 4 MB)', type: 'videofile', wide: true },
         { name: 'description', label: 'Description', type: 'textarea', value: w.description || '', maxlength: 600, rows: 3, wide: true },
-        { name: 'link', label: 'Link (optional)', type: 'url', value: w.link || '', maxlength: 300, wide: true },
-        { name: 'data', label: 'Replace cover image (optional)', type: 'file', max: 1600, wide: true }
+        { name: 'link', label: 'External link (optional)', type: 'url', value: w.link || '', maxlength: 300, wide: true },
+        { name: 'data', label: isVid ? 'Replace poster image (optional)' : 'Replace cover image (optional)', type: 'file', max: 1600, wide: true }
       ], v => api('/api/admin/work/' + w.id, { method: 'PATCH', body: v }));
+      const media = isVid && !w.image && w.video && /\.(mp4|webm|mov)(?:[?#]|$)|^\/uploads\//i.test(w.video)
+        ? h('video', { src: w.video, muted: true, playsinline: true, preload: 'metadata' })
+        : w.image ? h('img', { src: w.image, alt: w.title, loading: 'lazy' })
+          : h('div', { class: 'ph-vid' }, '▶ VIDEO');
       return h('figure', { class: 'ph' },
-        h('img', { src: w.image, alt: w.title, loading: 'lazy' }),
-        h('div', {}, h('b', {}, w.title), h('small', {}, [w.category, w.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
+        media,
+        h('div', {},
+          h('b', {}, w.title),
+          h('small', {}, [isVid ? 'VIDEO' : 'IMAGE', w.category, w.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
           h('div', { class: 'ph-acts' },
             h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
-            h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('project', '/api/admin/work/' + w.id) }, 'Delete'))));
+            h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel(isVid ? 'video' : 'project', '/api/admin/work/' + w.id) }, 'Delete'))));
     }))
-    : h('p', { class: 'empty' }, 'No projects yet. Until you add some, the website shows the "Our work" dome with service previews.');
+    : h('p', { class: 'empty' }, 'No projects or videos yet. Until you add some, the website shows the "Our work" dome with service previews.');
   return h('div', {}, form, grid);
 }
 
