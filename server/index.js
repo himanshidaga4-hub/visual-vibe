@@ -246,9 +246,32 @@ app.get('/api/admin/data', admin, (req, res) => {
 app.patch('/api/admin/enquiries/:id', admin, small, async (req, res) => {
   const e = db.enquiries.find(x => x.id === req.params.id);
   if (!e) return res.status(404).json({ ok: false, error: 'Not found.' });
-  const st = req.body && req.body.status;
-  if (!['new', 'contacted', 'closed'].includes(st)) return res.status(400).json({ ok: false, error: 'Bad status.' });
-  e.status = st; await save(); res.json({ ok: true });
+  const b = req.body || {};
+  if ('status' in b) {
+    if (!['new', 'contacted', 'closed'].includes(b.status)) return res.status(400).json({ ok: false, error: 'Bad status.' });
+    e.status = b.status;
+  }
+  if ('name' in b) {
+    const name = clean(b.name, 100);
+    if (!name) return res.status(400).json({ ok: false, error: 'Please enter a name.' });
+    e.name = name;
+  }
+  if ('email' in b) {
+    const email = clean(b.email, 150);
+    if (!EMAIL.test(email)) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
+    e.email = email;
+  }
+  if ('phone' in b) e.phone = clean(b.phone, 30);
+  if ('service' in b) {
+    const svc = clean(b.service, 80);
+    e.service = SERVICE_LIST.includes(svc) ? svc : (svc || 'Not sure yet');
+  }
+  if ('message' in b) {
+    const msg = clean(b.message, 2000, true);
+    if (!msg) return res.status(400).json({ ok: false, error: 'Please enter a message.' });
+    e.message = msg;
+  }
+  await save(); res.json({ ok: true });
 });
 const del = (key) => async (req, res) => {
   const i = db[key].findIndex(x => x.id === req.params.id);
@@ -260,8 +283,23 @@ app.delete('/api/admin/feedback/:id', admin, del('feedback'));
 app.patch('/api/admin/feedback/:id', admin, small, async (req, res) => {
   const f = db.feedback.find(x => x.id === req.params.id);
   if (!f) return res.status(404).json({ ok: false, error: 'Not found.' });
-  if (typeof (req.body || {}).approved !== 'boolean') return res.status(400).json({ ok: false, error: 'Bad value.' });
-  f.approved = req.body.approved; await save(); res.json({ ok: true });
+  const b = req.body || {};
+  if ('approved' in b) {
+    if (typeof b.approved !== 'boolean') return res.status(400).json({ ok: false, error: 'Bad value.' });
+    f.approved = b.approved;
+  }
+  if ('name' in b) f.name = clean(b.name, 100);
+  if ('rating' in b) {
+    const r = parseInt(b.rating, 10);
+    if (!(r >= 1 && r <= 5)) return res.status(400).json({ ok: false, error: 'Rating must be between 1 and 5.' });
+    f.rating = r;
+  }
+  if ('message' in b) {
+    const msg = clean(b.message, 2000, true);
+    if (!msg) return res.status(400).json({ ok: false, error: 'Please enter feedback message.' });
+    f.message = msg;
+  }
+  await save(); res.json({ ok: true });
 });
 app.post('/api/admin/clients', admin, express.json({ limit: '8mb' }), async (req, res) => {
   const b = req.body || {};
@@ -271,6 +309,24 @@ app.post('/api/admin/clients', admin, express.json({ limit: '8mb' }), async (req
   if (b.data) { const r = await storeImage(b.data, 'png'); if (r.error) return res.status(400).json({ ok: false, error: r.error }); file = r.file; }
   db.clients.push({ id: crypto.randomUUID(), name, file, createdAt: new Date().toISOString() });
   await save(); res.json({ ok: true });
+});
+app.patch('/api/admin/clients/:id', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const c = db.clients.find(x => x.id === req.params.id);
+  if (!c) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const b = req.body || {};
+  const name = clean(b.name, 80);
+  if (!name) return res.status(400).json({ ok: false, error: 'Please enter the brand name.' });
+  let oldFile = '';
+  if (b.data) {
+    const r = await storeImage(b.data, 'png');
+    if (r.error) return res.status(400).json({ ok: false, error: r.error });
+    oldFile = c.file;
+    c.file = r.file;
+  }
+  c.name = name;
+  await save();
+  if (oldFile) await dropFile(oldFile);
+  res.json({ ok: true });
 });
 app.delete('/api/admin/clients/:id', admin, async (req, res) => {
   const i = db.clients.findIndex(x => x.id === req.params.id);
@@ -330,6 +386,27 @@ app.post('/api/admin/team', admin, express.json({ limit: '8mb' }), async (req, r
   db.team.push({ id: crypto.randomUUID(), name, role: role || (b.level === 'manager' ? 'Manager' : 'Team member'), level: b.level, file, createdAt: new Date().toISOString() });
   await save(); res.json({ ok: true });
 });
+app.patch('/api/admin/team/:id', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const t = db.team.find(x => x.id === req.params.id);
+  if (!t) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const b = req.body || {};
+  const name = clean(b.name, 80), role = clean(b.role, 80);
+  if (!name) return res.status(400).json({ ok: false, error: 'Please enter a name.' });
+  if (!['manager', 'member'].includes(b.level)) return res.status(400).json({ ok: false, error: 'Choose Manager or Team member.' });
+  let oldFile = '';
+  if (b.data) {
+    const r = await storeImage(b.data);
+    if (r.error) return res.status(400).json({ ok: false, error: r.error });
+    oldFile = t.file;
+    t.file = r.file;
+  }
+  t.name = name;
+  t.level = b.level;
+  t.role = role || (b.level === 'manager' ? 'Manager' : 'Team member');
+  await save();
+  if (oldFile) await dropFile(oldFile);
+  res.json({ ok: true });
+});
 app.delete('/api/admin/team/:id', admin, async (req, res) => {
   const i = db.team.findIndex(x => x.id === req.params.id);
   if (i < 0) return res.status(404).json({ ok: false, error: 'Not found.' });
@@ -348,6 +425,23 @@ app.post('/api/admin/gallery', admin, express.json({ limit: '8mb' }), async (req
   const g = { id: crypto.randomUUID(), file, title: clean(b.title, 80), caption: clean(b.caption, 200), createdAt: new Date().toISOString() };
   db.gallery.push(g); await save();
   res.json({ ok: true, id: g.id });
+});
+app.patch('/api/admin/gallery/:id', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const g = db.gallery.find(x => x.id === req.params.id);
+  if (!g) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const b = req.body || {};
+  let oldFile = '';
+  if (b.data) {
+    const r = await storeImage(b.data);
+    if (r.error) return res.status(400).json({ ok: false, error: r.error });
+    oldFile = g.file;
+    g.file = r.file;
+  }
+  if ('title' in b) g.title = clean(b.title, 80);
+  if ('caption' in b) g.caption = clean(b.caption, 200);
+  await save();
+  if (oldFile) await dropFile(oldFile);
+  res.json({ ok: true });
 });
 app.delete('/api/admin/gallery/:id', admin, async (req, res) => {
   const i = db.gallery.findIndex(x => x.id === req.params.id);
@@ -375,6 +469,29 @@ app.post('/api/admin/work', admin, express.json({ limit: '8mb' }), async (req, r
   if (r.error) return res.status(400).json({ ok: false, error: r.error });
   db.work.push({ id: crypto.randomUUID(), title, category: clean(b.category, 60), description: clean(b.description, 600, true), link, file: r.file, createdAt: new Date().toISOString() });
   await save(); res.json({ ok: true });
+});
+app.patch('/api/admin/work/:id', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const w = db.work.find(x => x.id === req.params.id);
+  if (!w) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const b = req.body || {};
+  const title = clean(b.title, 80);
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the project title.' });
+  const link = clean(b.link, 300);
+  if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The link must start with http:// or https://' });
+  let oldFile = '';
+  if (b.data) {
+    const r = await storeImage(b.data);
+    if (r.error) return res.status(400).json({ ok: false, error: r.error });
+    oldFile = w.file;
+    w.file = r.file;
+  }
+  w.title = title;
+  w.category = clean(b.category, 60);
+  w.description = clean(b.description, 600, true);
+  w.link = link;
+  await save();
+  if (oldFile) await dropFile(oldFile);
+  res.json({ ok: true });
 });
 app.delete('/api/admin/work/:id', admin, async (req, res) => {
   const i = db.work.findIndex(x => x.id === req.params.id);
@@ -422,6 +539,31 @@ app.post('/api/admin/certificates', admin, express.json({ limit: '8mb' }), async
     createdAt: new Date().toISOString()
   });
   await save();
+  res.json({ ok: true });
+});
+app.patch('/api/admin/certificates/:id', admin, express.json({ limit: '8mb' }), async (req, res) => {
+  const c = db.certificates.find(x => x.id === req.params.id);
+  if (!c) return res.status(404).json({ ok: false, error: 'Not found.' });
+  const b = req.body || {};
+  const title = clean(b.title, 100);
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the certificate title.' });
+  const link = clean(b.link, 300);
+  if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The verification link must start with http:// or https://' });
+  let oldFile = '';
+  if (b.data) {
+    const r = await storeImage(b.data);
+    if (r.error) return res.status(400).json({ ok: false, error: r.error });
+    oldFile = c.file;
+    c.file = r.file;
+  }
+  c.title = title;
+  c.issuer = clean(b.issuer, 100);
+  c.date = clean(b.date, 40);
+  c.credentialId = clean(b.credentialId, 80);
+  c.description = clean(b.description, 500, true);
+  c.link = link;
+  await save();
+  if (oldFile) await dropFile(oldFile);
   res.json({ ok: true });
 });
 app.delete('/api/admin/certificates/:id', admin, async (req, res) => {

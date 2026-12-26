@@ -133,6 +133,72 @@ const confirmDel = async (what, path) => {
   try { await api(path, { method: 'DELETE' }); toast('Deleted'); load(); } catch (e) { toast(e.message); }
 };
 
+/* ---------- reusable Edit modal (safe DOM, zero innerHTML) ---------- */
+function openEditModal(title, fields, onSave) {
+  const controls = {};
+  const close = () => { document.removeEventListener('keydown', onKey); back.remove(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const saveBtn = h('button', { class: 'btn pri', type: 'submit' }, 'Save changes');
+  const cancelBtn = h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel');
+  const errEl = h('p', { class: 'err wide', hidden: true });
+
+  const fieldEls = fields.map(f => {
+    let el;
+    if (f.type === 'textarea') {
+      el = h('textarea', { maxlength: f.maxlength || 1000, rows: f.rows || 3, required: !!f.required, placeholder: f.placeholder || '' });
+      el.value = f.value ?? '';
+    } else if (f.type === 'select') {
+      el = h('select', {}, f.options.map(o => h('option', { value: o.value, selected: String(f.value) === String(o.value) }, o.label)));
+    } else if (f.type === 'checkbox') {
+      el = h('input', { type: 'checkbox', checked: !!f.value });
+      controls[f.name] = { el, type: f.type };
+      return h('label', { class: 'chk wide' }, el, h('span', {}, f.label));
+    } else if (f.type === 'file') {
+      el = h('input', { type: 'file', accept: f.accept || 'image/png,image/jpeg,image/webp' });
+    } else {
+      el = h('input', { type: f.type || 'text', maxlength: f.maxlength || 200, required: !!f.required, placeholder: f.placeholder || '' });
+      el.value = f.value ?? '';
+    }
+    controls[f.name] = { el, type: f.type || 'text', max: f.max, png: f.png, quality: f.quality };
+    return h('label', { class: f.wide ? 'wide' : '' }, h('span', { class: 'mono' }, f.label), el);
+  });
+
+  const form = h('form', {
+    class: 'em-form',
+    onsubmit: async e => {
+      e.preventDefault();
+      errEl.hidden = true;
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      try {
+        const vals = {};
+        for (const [k, c] of Object.entries(controls)) {
+          if (c.type === 'checkbox') vals[k] = c.el.checked;
+          else if (c.type === 'file') vals[k] = c.el.files[0] ? await prepare(c.el.files[0], c.max || 1800, !!c.png, c.quality || 0.92) : '';
+          else vals[k] = c.el.value;
+        }
+        await onSave(vals);
+        close();
+        toast('Updated');
+        load();
+      } catch (x) {
+        errEl.textContent = x.message || 'Could not save changes.';
+        errEl.hidden = false;
+        saveBtn.disabled = false; saveBtn.textContent = 'Save changes';
+      }
+    }
+  }, fieldEls, errEl, h('div', { class: 'em-acts wide' }, saveBtn, cancelBtn));
+
+  const card = h('div', { class: 'em-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div', { class: 'em-head' },
+      h('h2', {}, title),
+      h('button', { class: 'btn em-x', type: 'button', 'aria-label': 'Close', onclick: close }, '×')),
+    form);
+
+  const back = h('div', { class: 'em-back', onclick: e => { if (e.target === back) close(); } }, card);
+  document.addEventListener('keydown', onKey);
+  document.body.append(back);
+}
+
 function viewEnquiries() {
   if (!state.enquiries.length) return h('p', { class: 'empty' }, 'No enquiries yet. They will show up here when someone uses the Enquire now form.');
   return h('div', { class: 'list' }, state.enquiries.map(e => {
@@ -140,26 +206,45 @@ function viewEnquiries() {
       'aria-label': 'Status',
       onchange: async ev => { try { await api('/api/admin/enquiries/' + e.id, { method: 'PATCH', body: { status: ev.target.value } }); toast('Status updated'); load(); } catch (x) { toast(x.message); } }
     }, ['new', 'contacted', 'closed'].map(v => h('option', { value: v, selected: e.status === v }, v[0].toUpperCase() + v.slice(1))));
+    const edit = () => openEditModal('Edit enquiry', [
+      { name: 'name', label: 'Name', value: e.name, required: true, maxlength: 100 },
+      { name: 'email', label: 'Email', type: 'email', value: e.email, required: true, maxlength: 150 },
+      { name: 'phone', label: 'Phone', value: e.phone || '', maxlength: 30 },
+      { name: 'service', label: 'Service', value: e.service || 'Not sure yet', maxlength: 80 },
+      { name: 'status', label: 'Status', type: 'select', value: e.status, options: [{ value: 'new', label: 'New' }, { value: 'contacted', label: 'Contacted' }, { value: 'closed', label: 'Closed' }] },
+      { name: 'message', label: 'Message', type: 'textarea', value: e.message, required: true, maxlength: 2000, rows: 4, wide: true }
+    ], v => api('/api/admin/enquiries/' + e.id, { method: 'PATCH', body: v }));
     return h('article', { class: 'card' + (e.status === 'new' ? ' new' : '') },
       h('div', { class: 'row' },
         h('div', { class: 'who' }, h('b', {}, e.name), h('div', { class: 'meta' },
           h('a', { href: 'mailto:' + e.email }, e.email), e.phone ? h('a', { href: 'tel:' + e.phone.replace(/[^\d+]/g, '') }, e.phone) : null, h('span', {}, fmt(e.createdAt)))),
         h('span', { class: 'tag' }, e.service || 'Not sure yet')),
       h('p', { class: 'msg' }, e.message),
-      h('div', { class: 'acts' }, sel, h('a', { class: 'btn', href: 'mailto:' + e.email + '?subject=' + encodeURIComponent('Re: your enquiry to Visual Vibe') }, 'Reply by email'),
+      h('div', { class: 'acts' }, sel,
+        h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
+        h('a', { class: 'btn', href: 'mailto:' + e.email + '?subject=' + encodeURIComponent('Re: your enquiry to Visual Vibe') }, 'Reply by email'),
         h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('enquiry', '/api/admin/enquiries/' + e.id) }, 'Delete')));
   }));
 }
 
 function viewFeedback() {
   if (!state.feedback.length) return h('p', { class: 'empty' }, 'No feedback yet.');
-  return h('div', { class: 'list' }, state.feedback.map(f => h('article', { class: 'card' },
-    h('div', { class: 'row' }, h('div', { class: 'who' }, h('b', {}, f.name || 'Anonymous'), h('div', { class: 'meta' }, h('span', {}, fmt(f.createdAt)))),
-      h('span', { class: 'tag' }, f.approved ? 'Shown on website' : 'Pending'), stars(f.rating)),
-    h('p', { class: 'msg' }, f.message),
-    h('div', { class: 'acts' },
-      h('button', { class: 'btn' + (f.approved ? '' : ' pri'), type: 'button', onclick: async () => { try { await api('/api/admin/feedback/' + f.id, { method: 'PATCH', body: { approved: !f.approved } }); toast(f.approved ? 'Hidden from website' : 'Now showing on website'); load(); } catch (x) { toast(x.message); } } }, f.approved ? 'Hide from website' : 'Show on website'),
-      h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('feedback', '/api/admin/feedback/' + f.id) }, 'Delete')))));
+  return h('div', { class: 'list' }, state.feedback.map(f => {
+    const edit = () => openEditModal('Edit feedback', [
+      { name: 'name', label: 'Name', value: f.name || '', maxlength: 100 },
+      { name: 'rating', label: 'Rating', type: 'select', value: f.rating, options: [5, 4, 3, 2, 1].map(n => ({ value: n, label: n + ' ★' })) },
+      { name: 'message', label: 'Feedback message', type: 'textarea', value: f.message, required: true, maxlength: 2000, rows: 4, wide: true },
+      { name: 'approved', label: 'Show on website', type: 'checkbox', value: f.approved }
+    ], v => api('/api/admin/feedback/' + f.id, { method: 'PATCH', body: { ...v, rating: Number(v.rating) } }));
+    return h('article', { class: 'card' },
+      h('div', { class: 'row' }, h('div', { class: 'who' }, h('b', {}, f.name || 'Anonymous'), h('div', { class: 'meta' }, h('span', {}, fmt(f.createdAt)))),
+        h('span', { class: 'tag' }, f.approved ? 'Shown on website' : 'Pending'), stars(f.rating)),
+      h('p', { class: 'msg' }, f.message),
+      h('div', { class: 'acts' },
+        h('button', { class: 'btn' + (f.approved ? '' : ' pri'), type: 'button', onclick: async () => { try { await api('/api/admin/feedback/' + f.id, { method: 'PATCH', body: { approved: !f.approved } }); toast(f.approved ? 'Hidden from website' : 'Now showing on website'); load(); } catch (x) { toast(x.message); } } }, f.approved ? 'Hide from website' : 'Show on website'),
+        h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('feedback', '/api/admin/feedback/' + f.id) }, 'Delete')));
+  }));
 }
 
 // Resize big photos in the browser before upload (max 1800px, JPEG) so uploads stay small and fast.
@@ -206,10 +291,19 @@ function viewGallery() {
     h('label', {}, h('span', { class: 'mono' }, 'Caption'), cap),
     h('div', { class: 'wide' }, btn));
   const grid = state.gallery.length
-    ? h('div', { class: 'grid' }, state.gallery.map(g => h('figure', { class: 'ph' },
-      h('img', { src: g.url, alt: g.title || 'Gallery photo', loading: 'lazy' }),
-      h('div', {}, h('b', {}, g.title || 'Untitled'), g.caption ? h('small', {}, g.caption) : null,
-        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('photo', '/api/admin/gallery/' + g.id) }, 'Delete')))))
+    ? h('div', { class: 'grid' }, state.gallery.map(g => {
+      const edit = () => openEditModal('Edit gallery photo', [
+        { name: 'title', label: 'Title', value: g.title || '', maxlength: 80, wide: true },
+        { name: 'caption', label: 'Caption', value: g.caption || '', maxlength: 200, wide: true },
+        { name: 'data', label: 'Replace photo (optional)', type: 'file', max: 1800, wide: true }
+      ], v => api('/api/admin/gallery/' + g.id, { method: 'PATCH', body: v }));
+      return h('figure', { class: 'ph' },
+        h('img', { src: g.url, alt: g.title || 'Gallery photo', loading: 'lazy' }),
+        h('div', {}, h('b', {}, g.title || 'Untitled'), g.caption ? h('small', {}, g.caption) : null,
+          h('div', { class: 'ph-acts' },
+            h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
+            h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('photo', '/api/admin/gallery/' + g.id) }, 'Delete'))));
+    }))
     : h('p', { class: 'empty' }, 'No photos yet. Until you upload some, the website gallery shows service previews.');
   return h('div', {}, form, grid);
 }
@@ -242,10 +336,21 @@ function viewWork() {
     h('label', {}, h('span', { class: 'mono' }, 'Cover image (PNG, JPG or WebP)'), file),
     h('div', { class: 'wide' }, btn));
   const grid = state.work.length
-    ? h('div', { class: 'grid' }, state.work.map(w => h('figure', { class: 'ph' },
-      h('img', { src: w.image, alt: w.title, loading: 'lazy' }),
-      h('div', {}, h('b', {}, w.title), h('small', {}, [w.category, w.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
-        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('project', '/api/admin/work/' + w.id) }, 'Delete')))))
+    ? h('div', { class: 'grid' }, state.work.map(w => {
+      const edit = () => openEditModal('Edit project', [
+        { name: 'title', label: 'Project title', value: w.title, required: true, maxlength: 80 },
+        { name: 'category', label: 'Category', value: w.category || '', maxlength: 60 },
+        { name: 'description', label: 'Description', type: 'textarea', value: w.description || '', maxlength: 600, rows: 3, wide: true },
+        { name: 'link', label: 'Link (optional)', type: 'url', value: w.link || '', maxlength: 300, wide: true },
+        { name: 'data', label: 'Replace cover image (optional)', type: 'file', max: 1600, wide: true }
+      ], v => api('/api/admin/work/' + w.id, { method: 'PATCH', body: v }));
+      return h('figure', { class: 'ph' },
+        h('img', { src: w.image, alt: w.title, loading: 'lazy' }),
+        h('div', {}, h('b', {}, w.title), h('small', {}, [w.category, w.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
+          h('div', { class: 'ph-acts' },
+            h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
+            h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('project', '/api/admin/work/' + w.id) }, 'Delete'))));
+    }))
     : h('p', { class: 'empty' }, 'No projects yet. Until you add some, the website shows the "Our work" dome with service previews.');
   return h('div', {}, form, grid);
 }
@@ -270,10 +375,18 @@ function viewClients() {
     h('label', {}, h('span', { class: 'mono' }, 'Logo (PNG, optional)'), file),
     h('div', { class: 'wide' }, btn));
   const list = state.clients.length
-    ? h('div', { class: 'grid' }, state.clients.map(c => h('figure', { class: 'ph' },
-      c.logo ? h('img', { src: c.logo, alt: c.name, loading: 'lazy' }) : null,
-      h('div', {}, h('b', {}, c.name),
-        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('brand', '/api/admin/clients/' + c.id) }, 'Remove')))))
+    ? h('div', { class: 'grid' }, state.clients.map(c => {
+      const edit = () => openEditModal('Edit brand', [
+        { name: 'name', label: 'Brand name', value: c.name, required: true, maxlength: 80, wide: true },
+        { name: 'data', label: 'Replace logo PNG (optional)', type: 'file', accept: 'image/png', max: 600, png: true, wide: true }
+      ], v => api('/api/admin/clients/' + c.id, { method: 'PATCH', body: v }));
+      return h('figure', { class: 'ph' },
+        c.logo ? h('img', { src: c.logo, alt: c.name, loading: 'lazy' }) : null,
+        h('div', {}, h('b', {}, c.name),
+          h('div', { class: 'ph-acts' },
+            h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
+            h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('brand', '/api/admin/clients/' + c.id) }, 'Remove'))));
+    }))
     : h('p', { class: 'empty' }, 'No brands added yet.');
   return h('div', {}, form, list);
 }
@@ -322,12 +435,25 @@ function viewCertificates() {
     h('div', { class: 'wide' }, btn));
   const list = state.certificates || [];
   const grid = list.length
-    ? h('div', { class: 'grid' }, list.map(c => h('figure', { class: 'ph' },
-      h('img', { src: c.image, alt: c.title, loading: 'lazy' }),
-      h('div', {},
-        h('b', {}, c.title),
-        h('small', {}, [c.issuer, c.date, c.credentialId ? 'ID: ' + c.credentialId : '', c.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
-        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('certificate', '/api/admin/certificates/' + c.id) }, 'Delete')))))
+    ? h('div', { class: 'grid' }, list.map(c => {
+      const edit = () => openEditModal('Edit certificate', [
+        { name: 'title', label: 'Certificate title', value: c.title, required: true, maxlength: 100 },
+        { name: 'issuer', label: 'Issued by', value: c.issuer || '', maxlength: 100 },
+        { name: 'date', label: 'Date / Year', value: c.date || '', maxlength: 40 },
+        { name: 'credentialId', label: 'Credential ID', value: c.credentialId || '', maxlength: 80 },
+        { name: 'description', label: 'Description (optional)', type: 'textarea', value: c.description || '', maxlength: 500, rows: 3, wide: true },
+        { name: 'link', label: 'Verification link (optional)', type: 'url', value: c.link || '', maxlength: 300, wide: true },
+        { name: 'data', label: 'Replace image (optional)', type: 'file', max: 1800, wide: true }
+      ], v => api('/api/admin/certificates/' + c.id, { method: 'PATCH', body: v }));
+      return h('figure', { class: 'ph' },
+        h('img', { src: c.image, alt: c.title, loading: 'lazy' }),
+        h('div', {},
+          h('b', {}, c.title),
+          h('small', {}, [c.issuer, c.date, c.credentialId ? 'ID: ' + c.credentialId : '', c.link ? 'Has link' : ''].filter(Boolean).join(' · ')),
+          h('div', { class: 'ph-acts' },
+            h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
+            h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('certificate', '/api/admin/certificates/' + c.id) }, 'Delete'))));
+    }))
     : h('p', { class: 'empty' }, 'No certificates added yet. Upload your first certificate above.');
   return h('div', {}, form, grid);
 }
@@ -356,10 +482,20 @@ function viewTeam() {
     h('label', {}, h('span', { class: 'mono' }, 'Photo (optional)'), file),
     h('div', { class: 'wide' }, btn));
   const list = state.team.length
-    ? h('div', { class: 'grid' }, state.team.map(t => h('figure', { class: 'ph' },
-      t.photo ? h('img', { src: t.photo, alt: t.name, loading: 'lazy' }) : null,
-      h('div', {}, h('b', {}, t.name), h('small', {}, (t.level === 'manager' ? 'Manager' : 'Team member') + ' · ' + t.role),
-        h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('person', '/api/admin/team/' + t.id) }, 'Remove')))))
+    ? h('div', { class: 'grid' }, state.team.map(t => {
+      const edit = () => openEditModal('Edit team member', [
+        { name: 'name', label: 'Full name', value: t.name, required: true, maxlength: 80 },
+        { name: 'role', label: 'Role', value: t.role || '', maxlength: 80 },
+        { name: 'level', label: 'Level', type: 'select', value: t.level, options: [{ value: 'manager', label: 'Manager (second row)' }, { value: 'member', label: 'Team member (third row)' }], wide: true },
+        { name: 'data', label: 'Replace photo (optional)', type: 'file', max: 1600, quality: 0.94, wide: true }
+      ], v => api('/api/admin/team/' + t.id, { method: 'PATCH', body: v }));
+      return h('figure', { class: 'ph' },
+        t.photo ? h('img', { src: t.photo, alt: t.name, loading: 'lazy' }) : null,
+        h('div', {}, h('b', {}, t.name), h('small', {}, (t.level === 'manager' ? 'Manager' : 'Team member') + ' · ' + t.role),
+          h('div', { class: 'ph-acts' },
+            h('button', { class: 'btn', type: 'button', onclick: edit }, 'Edit'),
+            h('button', { class: 'btn danger', type: 'button', onclick: () => confirmDel('person', '/api/admin/team/' + t.id) }, 'Remove'))));
+    }))
     : h('p', { class: 'empty' }, 'No managers or members added yet. The website shows placeholders until you add some.');
   return h('div', {}, form, list);
 }
