@@ -32,8 +32,8 @@
     <a href="#team" data-go="team">Team</a>
     <a href="#sales" data-go="sales">Sales</a>
     <a href="#gallery" data-go="gallery">Gallery</a>
+    <a href="#certificates" data-go="certificates">Documents</a>
     <a href="#contact" data-go="contact">Contact</a>
-    <a href="#certificates" data-go="certificates">Certificates</a>
   </nav>
   <button class="rl" id="barLink" type="button" data-enquire>Enquire now ↗</button>
   <button class="burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav"><i></i><i></i></button>
@@ -284,7 +284,25 @@
   </div>
 </section>
 
-<!-- 10. CONTACT -->
+<!-- 10. DOCUMENTS (before Contact) -->
+<section id="certificates" class="sec cert-sec no-pin" data-n="0">
+  <div class="rise"></div>
+  <div class="stage cert-stage">
+    <div class="cert-wrap">
+      <div class="cert-head">
+        <div>
+          <p class="lab">Documents</p>
+          <h2>Our Firm <i>government documents</i></h2>
+        </div>
+        <div class="g-count"><b id="certCount">00</b><span>documents</span></div>
+      </div>
+      <div class="cert-grid" id="certGrid"></div>
+    </div>
+    <div class="dim"></div>
+  </div>
+</section>
+
+<!-- 11. CONTACT + FOOTER (last section) -->
 <section id="contact" class="sec" data-n="0">
   <div class="rise"></div>
   <div class="stage c-stage2">
@@ -295,24 +313,6 @@
       <div class="ct-links mono" id="ctLinks"></div>
       <div class="sig big-sig">Visual Vibe</div>
     </div>
-    <div class="dim"></div>
-  </div>
-</section>
-
-<!-- 11. CERTIFICATES + FOOTER -->
-<section id="certificates" class="sec cert-sec" data-n="0">
-  <div class="rise"></div>
-  <div class="stage cert-stage">
-    <div class="cert-wrap">
-      <div class="cert-head">
-        <div>
-          <p class="lab">Certificates</p>
-          <h2>Our Firm <i>government certificates</i></h2>
-        </div>
-        <div class="g-count"><b id="certCount">00</b><span>certificates</span></div>
-      </div>
-      <div class="cert-grid" id="certGrid"></div>
-    </div>
     <footer class="foot mono">
       <span>© <span id="yr">2026</span> Visual Vibe™</span>
       <span>Local time <b id="clock">--:--:--</b> IST</span>
@@ -322,6 +322,16 @@
   </div>
 </section>
 </main>
+
+<!-- Floating Back-to-Top + WhatsApp buttons (visible on every page) -->
+<div class="fab-stack" aria-label="Quick actions">
+  <button class="fab fab-top" type="button" data-go="top" aria-label="Back to top" title="Back to top">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>
+  </button>
+  <a class="fab fab-wa" href="https://wa.me/919586033313?text=Hi%20Visual%20Vibe%2C%20I%20would%20like%20to%20know%20more%20about%20your%20services." target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" title="Chat on WhatsApp (+91 95860 33313)">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 2.2 0 4.27.86 5.82 2.42a8.18 8.18 0 0 1 2.41 5.83c.01 4.54-3.69 8.23-8.22 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.84-.86 2.06 0 1.21.88 2.38 1 2.55.12.17 1.74 2.66 4.21 3.73.59.25 1.05.41 1.4.52.59.19 1.13.16 1.55.1.47-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.17-.47-.29z"/></svg>
+  </a>
+</div>
 
 <div class="toast" id="toast" role="status">Email copied</div>
 <script type="module" src="/src/main.js"></script>

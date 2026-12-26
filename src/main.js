@@ -92,7 +92,8 @@ if (!RM) {
   secs.forEach((sec, i) => {
     const n = +sec.dataset.n;
     const last = i === secs.length - 1;
-    if (!last) {
+    const noPin = last || sec.classList.contains('no-pin');
+    if (!noPin) {
       ScrollTrigger.create({
         trigger: sec, start: 'top top', end: () => '+=' + H() * (n / 100 + 1),
         pin: true, pinSpacing: false, anticipatePin: 1, id: 'pin-' + sec.id
@@ -116,7 +117,8 @@ const secTop = id => {
     let y = 0;
     for (const s of secs) {
       if (s === sec) return y;
-      y += H() + (+s.dataset.n / 100) * H();
+      const sh = s.classList.contains('no-pin') ? Math.max(H(), s.offsetHeight) : H();
+      y += sh + (+s.dataset.n / 100) * H();
     }
     return y;
   })();

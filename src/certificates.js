@@ -1,5 +1,5 @@
-// Certificates section (after Contact, before Footer).
-// Managed from the admin panel (/api/certificates). Click any certificate to inspect it full-size.
+// Documents section (before Contact).
+// Managed from the admin panel (/api/certificates). Click any document to inspect it full-size.
 export function initCertificates(ctx) {
   const { gsap, ScrollTrigger, $, H, RM } = ctx;
   const sec = $('#certificates');
@@ -24,7 +24,7 @@ export function initCertificates(ctx) {
       <h2 id="certModalTitle"></h2>
       <p class="mono cert-m-meta" id="certModalMeta"></p>
       <p class="m-sub cert-m-desc" id="certModalDesc"></p>
-      <div class="w-acts"><a class="watch" id="certModalLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Verify certificate ↗</a></div>
+      <div class="w-acts"><a class="watch" id="certModalLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Verify document ↗</a></div>
     </div>`;
   document.body.append(modal);
   modal.addEventListener('click', e => { if (e.target.closest('[data-close]')) ctx.modal.close(); });
@@ -32,10 +32,10 @@ export function initCertificates(ctx) {
   const openCert = c => {
     const img = $('#certModalImg', modal);
     img.src = c.image;
-    img.alt = c.title || 'Certificate';
+    img.alt = c.title || 'Document';
     const issuerEl = $('#certModalIssuer', modal);
-    issuerEl.textContent = c.issuer || 'Visual Vibe Certification';
-    $('#certModalTitle', modal).textContent = c.title || 'Certificate';
+    issuerEl.textContent = c.issuer || 'Visual Vibe Document';
+    $('#certModalTitle', modal).textContent = c.title || 'Document';
     const meta = [c.date, c.credentialId ? 'ID: ' + c.credentialId : ''].filter(Boolean).join(' · ');
     const metaEl = $('#certModalMeta', modal);
     metaEl.textContent = meta;
@@ -62,10 +62,10 @@ export function initCertificates(ctx) {
       empty.className = 'cert-empty';
       const q = document.createElement('p');
       q.className = 'cert-empty-title';
-      q.textContent = 'Official certificates & recognitions will appear here.';
+      q.textContent = 'Official firm & government documents will appear here.';
       const s = document.createElement('span');
       s.className = 'mono';
-      s.textContent = 'Add certificates anytime from Admin Panel → Certificates';
+      s.textContent = 'Add documents anytime from Admin Panel → Documents';
       empty.append(q, s);
       grid.append(empty);
       return;
@@ -75,13 +75,13 @@ export function initCertificates(ctx) {
       card.className = 'cert-card';
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
-      card.setAttribute('aria-label', 'View certificate: ' + (c.title || 'Certificate'));
+      card.setAttribute('aria-label', 'View document: ' + (c.title || 'Document'));
 
       const frame = document.createElement('div');
       frame.className = 'cert-img';
       const img = new Image();
       img.src = c.image;
-      img.alt = c.title || 'Certificate';
+      img.alt = c.title || 'Document';
       img.loading = 'lazy';
       img.decoding = 'async';
       img.draggable = false;
@@ -96,7 +96,7 @@ export function initCertificates(ctx) {
         body.append(meta);
       }
       const title = document.createElement('h3');
-      title.textContent = c.title || 'Untitled Certificate';
+      title.textContent = c.title || 'Untitled Document';
       body.append(title);
       if (c.description) {
         const desc = document.createElement('p');
@@ -106,7 +106,7 @@ export function initCertificates(ctx) {
       }
       const act = document.createElement('span');
       act.className = 'mono cert-view';
-      act.textContent = c.credentialId ? 'ID ' + c.credentialId + ' · View ↗' : 'View certificate ↗';
+      act.textContent = c.credentialId ? 'ID ' + c.credentialId + ' · View ↗' : 'View document ↗';
       body.append(act);
 
       card.append(frame, body);
@@ -124,10 +124,6 @@ export function initCertificates(ctx) {
     gsap.fromTo('.cert-head > *', { opacity: 0, y: 28 }, {
       opacity: 1, y: 0, stagger: 0.08, ease: 'power2.out',
       scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 0.9 + 'px', end: () => 'top ' + H() * 0.35 + 'px', scrub: true }
-    });
-    gsap.fromTo('.foot', { opacity: 0 }, {
-      opacity: 1, ease: 'none',
-      scrollTrigger: { trigger: sec, start: () => 'top ' + H() * 0.45 + 'px', end: () => 'top ' + H() * 0.05 + 'px', scrub: true }
     });
   }
 

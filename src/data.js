@@ -2,13 +2,13 @@
 export const BRAND = {
   email: 'visualvibe.space@gmail.com',
   phone: '+91 95860 33313',
-  address: '123, Aagam Viviana, Vesu, Surat',
+  address: 'F-50, 2nd Floor, Atlanta Business Hub, Near Offira Posh, VIP Road, Vesu, Surat 395007',
   instagram: 'https://www.instagram.com/visualvibe.space/',
   instagramHandle: '@visualvibe.space'
 };
 
 // Google Maps search used for the map on the site (edit this to move the pin)
-export const MAP_QUERY = 'Aagam Viviana, Vesu, Surat';
+export const MAP_QUERY = 'Atlanta Business Hub, Near Offira Posh, VIP Road, Vesu, Surat 395007';
 
 export const FOUNDER = { name: 'Divyansh Nanavati', title: 'Founder', role: 'Full Stack Developer', photo: 'img/founder.jpg' };
 

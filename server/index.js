@@ -608,8 +608,8 @@ app.get('/api/certificates', (req, res) => {
 app.post('/api/admin/certificates', admin, express.json({ limit: '8mb' }), async (req, res) => {
   const b = req.body || {};
   const title = clean(b.title, 100);
-  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the certificate title.' });
-  if (db.certificates.length >= 60) return res.status(400).json({ ok: false, error: 'Certificates list is full (60). Delete one first.' });
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the document title.' });
+  if (db.certificates.length >= 60) return res.status(400).json({ ok: false, error: 'Documents list is full (60). Delete one first.' });
   let link = clean(b.link, 300);
   if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The verification link must start with http:// or https://' });
   const r = await storeImage(b.data);
@@ -633,7 +633,7 @@ app.patch('/api/admin/certificates/:id', admin, express.json({ limit: '8mb' }), 
   if (!c) return res.status(404).json({ ok: false, error: 'Not found.' });
   const b = req.body || {};
   const title = clean(b.title, 100);
-  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the certificate title.' });
+  if (!title) return res.status(400).json({ ok: false, error: 'Please enter the document title.' });
   const link = clean(b.link, 300);
   if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return res.status(400).json({ ok: false, error: 'The verification link must start with http:// or https://' });
   let oldFile = '';
