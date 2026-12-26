@@ -8,7 +8,7 @@ export function initClients(ctx) {
   const render = (clients, feedback) => {
     logos.innerHTML = '';
     logos.hidden = !clients.length;
-    logos.setAttribute('data-lenis-prevent', '');
+    logos.removeAttribute('data-lenis-prevent');
     clients.forEach(c => {
       const card = document.createElement('div');
       card.className = 'cl-item';

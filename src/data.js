@@ -10,7 +10,7 @@ export const BRAND = {
 // Google Maps search used for the map on the site (edit this to move the pin)
 export const MAP_QUERY = 'Aagam Viviana, Vesu, Surat';
 
-export const FOUNDER = { name: 'Divyansh Nanavati', title: 'Founder', role: 'Full Stack Developer', photo: 'img/founder.webp' };
+export const FOUNDER = { name: 'Divyansh Nanavati', title: 'Founder', role: 'Full Stack Developer', photo: 'img/founder.jpg' };
 
 export const SERVICES = [  // each service: kind (preview drawing), title, line, and the detail panel content below
   { kind: 'web', title: 'Full Stack Web Development', line: 'Custom, responsive websites built for performance, SEO, and exceptional user experiences.', intro: "From the first screen to the database behind it, we build websites that are fast, easy to use and found on search.", offers: ["Custom, responsive websites", "Built for speed and performance", "SEO-ready from day one", "Smooth, user-friendly experiences"], tools: ["Node.js", "Database", "API Design", "Git", "Performance", "Responsive"] },
