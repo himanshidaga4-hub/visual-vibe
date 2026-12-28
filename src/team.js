@@ -29,7 +29,8 @@ export function initTeam(ctx) {
   };
   const col = (list, cls, name) => {
     const c = document.createElement('div');
-    c.className = 'tcol ' + cls;
+    const gridCls = list.length >= 13 ? ' is-grid grid-3' : list.length >= 6 ? ' is-grid grid-2' : '';
+    c.className = 'tcol ' + cls + gridCls;
     list.forEach((p, i) => c.append(node(p, name, true, i, list.length)));
     return c;
   };
@@ -60,21 +61,18 @@ export function initTeam(ctx) {
 
   const animate = () => {
     if (RM) return;
-    const cols = $$('.tcol', tree);
-    // On mobile phones, keep every team member & photo immediately visible (no hidden scroll steps)
+    const nodes = $$('.tn', tree);
+    // On mobile phones, keep every team member & photo immediately visible
     if (innerWidth < 800) {
-      gsap.set($$('.tn', tree), { opacity: 1, x: 0, scale: 1 });
+      gsap.set(nodes, { opacity: 1, y: 0, x: 0, scale: 1 });
       return;
     }
+    gsap.set(nodes, { opacity: 1, x: 0, y: 0, scale: 1 });
     tl = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: sec, start: 'top top', end: () => '+=' + ctx.N('team'), scrub: 0.5, invalidateOnRefresh: true }
+      defaults: { ease: 'power2.out' },
+      scrollTrigger: { trigger: sec, start: 'top 78%', once: true }
     });
-    cols.forEach((c, i) => {
-      tl.fromTo($$('.tn', c), { opacity: 0, x: -24, scale: 0.97 }, { opacity: 1, x: 0, scale: 1, stagger: 0.03, duration: 0.28, ease: 'power2.out' }, i * 0.14);
-    });
-    tl.to({}, { duration: 0.4 });
-    gsap.set(tree, { clearProps: 'opacity' });
+    tl.from(nodes, { opacity: 0, y: 18, scale: 0.97, stagger: 0.04, duration: 0.45, clearProps: 'opacity,transform' });
   };
 
   render([]);

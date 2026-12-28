@@ -396,7 +396,6 @@ app.post('/api/admin/team', admin, express.json({ limit: '8mb' }), async (req, r
   const name = clean(b.name, 80), role = clean(b.role, 80);
   if (!name) return res.status(400).json({ ok: false, error: 'Please enter a name.' });
   if (!['manager', 'member'].includes(b.level)) return res.status(400).json({ ok: false, error: 'Choose Manager or Team member.' });
-  if (db.team.length >= 40) return res.status(400).json({ ok: false, error: 'Team is full (40 people).' });
   let file = '';
   if (b.data) { const r = await storeImage(b.data); if (r.error) return res.status(400).json({ ok: false, error: r.error }); file = r.file; }
   db.team.push({ id: crypto.randomUUID(), name, role: role || (b.level === 'manager' ? 'Manager' : 'Team member'), level: b.level, file, createdAt: new Date().toISOString() });
